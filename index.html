@@ -224,6 +224,7 @@ input[type=text]:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(37,99,2
 .ed-undo .btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
 .ed-undo .btn.dd{border-radius:0 10px 10px 0;border-left:0;padding:0 7px;font-size:11px;color:var(--muted)}
 .ed-undo .btn:disabled{opacity:.4;cursor:default}
+.hist-pair{display:inline-flex;gap:6px}
 .hist-menu{position:fixed;z-index:200;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.2);width:250px;font-size:13px;overflow:hidden}
 .hist-menu .list{max-height:300px;overflow:auto;padding:4px}
 .hist-menu .list button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#0f172a}
@@ -1458,7 +1459,10 @@ function renderList(){
   $('#emptyState').classList.toggle('hidden', n > 0);
   $('#editor').classList.toggle('hidden', n === 0);
   ['#btnExport', '#btnExport2', '#btnWord', '#btnWord2', '#btnPreview', '#btnPreview2', '#btnClear'].forEach(s => $(s).disabled = !n);
+  histSoon();
 }
+// ghi lại bước Hoàn tác (gom các thay đổi liên tiếp, ví dụ kéo thanh trượt, thành 1 bước)
+const histSoon = (ms) => { if (typeof MAIN_H !== 'undefined') MAIN_H.soon(ms); };
 function updateCard(p){
   const el = $(`.pcard[data-id="${p.id}"]`); if (!el) return renderList();
   el.querySelector('.pthumb').innerHTML = p.thumb ? `<img src="${p.thumb}" alt="">` : '<div class="spin"></div>';
@@ -1468,7 +1472,7 @@ function updateCard(p){
 /* Hàng đợi tạo ảnh thu nhỏ (xử lý lần lượt) */
 const thumbQ = new Set(); let thumbBusy = false, thumbTimer = null;
 function queueThumb(p, delay = 0){
-  thumbQ.add(p.id);
+  thumbQ.add(p.id); histSoon();
   clearTimeout(thumbTimer); thumbTimer = setTimeout(runThumbs, delay);
 }
 const queueAllThumbs = () => { state.pages.forEach(p => thumbQ.add(p.id)); clearTimeout(thumbTimer); thumbTimer = setTimeout(runThumbs, 250); };
@@ -1518,10 +1522,11 @@ function deletePage(p){
   if (state.selId === p.id){ const nx = state.pages[i] || state.pages[i - 1]; state.selId = nx ? nx.id : null; }
   renderList(); refreshEditor();
   if (S.pageNum) queueAllThumbs();
-  toast(`Đã xóa trang ${i + 1}`, '', { label: 'Hoàn tác', fn: () => {
-    if (!lastDeleted) return;
-    state.pages.splice(Math.min(lastDeleted.i, state.pages.length), 0, lastDeleted.p);
-    state.selId = lastDeleted.p.id; lastDeleted = null; renderList(); refreshEditor(); if (S.pageNum) queueAllThumbs();
+  MAIN_H.commit(`Xóa trang ${i + 1}`);
+  toast(`Đã xóa trang ${i + 1} · Ctrl+Z để hoàn tác`, '', { label: 'Hoàn tác', fn: () => {
+    if (!lastDeleted) return; lastDeleted = null;
+    if (state.pages.includes(p)) return;
+    MAIN_H.undo();
   }});
 }
 function setMode(p, mode){
@@ -2085,7 +2090,9 @@ async function mgAdd(list){
   }
   hideBusy(); mgRender();
 }
+const mgHistSoon = ms => { if (typeof MG_H !== 'undefined') MG_H.soon(ms); };
 function mgRender(){
+  mgHistSoon(0);
   $('#mgList').innerHTML = MG.items.map((it, i) => `
     <div class="mg-item" draggable="true" data-id="${it.id}">
       <span class="grip" title="Kéo để đổi thứ tự">⋮⋮</span><span class="no">${i + 1}</span>
@@ -2172,7 +2179,7 @@ $('#mgFile').addEventListener('change', e => { if (e.target.files.length) mgAdd(
 $('#mgGo').addEventListener('click', mergeGo);
 $('#mgPaper').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  MG.paper = b.dataset.v; $$('#mgPaper button').forEach(x => x.classList.toggle('on', x === b));
+  MG.paper = b.dataset.v; $$('#mgPaper button').forEach(x => x.classList.toggle('on', x === b)); mgHistSoon(0);
 });
 $('#mgFromScan').addEventListener('click', async () => {
   if (!state.pages.length){ toast('Màn hình chính chưa có trang scan nào', 'err'); return; }
@@ -2191,7 +2198,7 @@ $('#mgFromScan').addEventListener('click', async () => {
     else if (act === 'down' && i < MG.items.length - 1) MG.items.splice(i + 1, 0, MG.items.splice(i, 1)[0]);
     mgRender();
   });
-  L.addEventListener('input', e => { if (e.target.classList.contains('mg-range')){ find(e.target).range = e.target.value; mgSum(); } });
+  L.addEventListener('input', e => { if (e.target.classList.contains('mg-range')){ find(e.target).range = e.target.value; mgSum(); mgHistSoon(900); } });
   L.addEventListener('dragstart', e => {
     const el = e.target.closest('.mg-item'); if (!el || e.target.tagName === 'INPUT') return;
     MG.drag = +el.dataset.id; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'mg');
@@ -2628,12 +2635,13 @@ function edHistUI(){
   $('#edRedo').title = r ? `Làm lại: ${H.stack[H.idx + 1].label} (Ctrl+Y)` : 'Làm lại (Ctrl+Y)';
 }
 /* Danh sách các bước (như Word): rê chuột chọn nhiều bước, bấm để hoàn tác/làm lại tới đó */
-function edHistMenu(kind, btn){
-  const old = $('#edHistMenu'); if (old){ const same = old.dataset.kind === kind; old.remove(); if (same) return; }
-  edFlush(); const H = ED.hist;
+/* Danh sách bước dùng chung (trình sửa PDF, màn hình chính, Gộp ảnh/PDF) */
+function edHistMenu(kind, btn, H = ED.hist, undo = edUndo, redo = edRedo, flush = edFlush){
+  const old = $('#edHistMenu'); if (old){ const same = old.dataset.kind === kind && old._btn === btn; old.remove(); if (same) return; }
+  flush();
   const items = kind === 'undo' ? H.stack.slice(1, H.idx + 1).reverse() : H.stack.slice(H.idx + 1);
   if (!items.length) return;
-  const m = document.createElement('div'); m.id = 'edHistMenu'; m.className = 'hist-menu'; m.dataset.kind = kind;
+  const m = document.createElement('div'); m.id = 'edHistMenu'; m.className = 'hist-menu'; m.dataset.kind = kind; m._btn = btn;
   m.innerHTML = `<div class="list">${items.map((x, i) => `<button data-n="${i + 1}">${esc(x.label)}</button>`).join('')}</div><div class="foot">${kind === 'undo' ? 'Hoàn tác' : 'Làm lại'} 1 bước</div>`;
   document.body.appendChild(m);
   const b = btn.getBoundingClientRect();
@@ -2644,9 +2652,143 @@ function edHistMenu(kind, btn){
     list.forEach((x, i) => x.classList.toggle('on', i < n));
     foot.textContent = `${kind === 'undo' ? 'Hoàn tác' : 'Làm lại'} ${n} bước`;
   });
-  m.addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; m.remove(); kind === 'undo' ? edUndo(+t.dataset.n) : edRedo(+t.dataset.n); });
+  m.addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; m.remove(); kind === 'undo' ? undo(+t.dataset.n) : redo(+t.dataset.n); });
 }
+/* Bộ lịch sử Hoàn tác / Làm lại dùng chung: chụp trạng thái sau mỗi thay đổi (gom các thay đổi liên tiếp thành 1 bước) */
+class History {
+  constructor(o){ Object.assign(this, o); this.stack = []; this.idx = 0; this.timer = null; this.hold = 0; this.lock = false; }
+  reset(){ clearTimeout(this.timer); this.timer = null; this.stack = [{ label: 'Bắt đầu', snap: this.snap() }]; this.idx = 0; this.ui(); }
+  soon(ms = 500){
+    if (this.lock || !this.stack.length) return;
+    clearTimeout(this.timer); this.timer = setTimeout(() => this.commit(), ms);
+  }
+  flush(){ if (this.timer){ clearTimeout(this.timer); this.timer = null; this.commit(); } }
+  commit(label){
+    clearTimeout(this.timer); this.timer = null;
+    if (this.lock || !this.stack.length) return;
+    if (this.hold || (this.busy && this.busy())){ this.soon(); return; } // đang nạp file / đang kéo: chốt sau
+    const snap = this.snap(), top = this.stack[this.idx].snap; if (snap.key === top.key) return;
+    this.stack.splice(this.idx + 1); this.stack.push({ label: label || this.describe(top, snap), snap });
+    if (this.stack.length > 101) this.stack.shift();
+    this.idx = this.stack.length - 1; this.ui();
+  }
+  go(to){
+    this.lock = true;
+    try { this.restore(this.stack[to].snap, this.stack[this.idx].snap); } finally { this.idx = to; setTimeout(() => { this.lock = false; }, 0); }
+    this.ui();
+  }
+  undo(n = 1){
+    this.flush(); n = Math.min(n, this.idx); if (n < 1) return;
+    const label = this.stack[this.idx].label; this.go(this.idx - n);
+    toast(n > 1 ? `↶ Đã hoàn tác ${n} bước` : `↶ Hoàn tác: ${label}`);
+  }
+  redo(n = 1){
+    this.flush(); n = Math.min(n, this.stack.length - 1 - this.idx); if (n < 1) return;
+    this.go(this.idx + n);
+    toast(n > 1 ? `↷ Đã làm lại ${n} bước` : `↷ Làm lại: ${this.stack[this.idx].label}`);
+  }
+  ui(){
+    const [u, ud, r, rd] = this.btns.map(s => $(s)); if (!u) return;
+    const cu = this.idx > 0, cr = this.idx < this.stack.length - 1;
+    u.disabled = ud.disabled = !cu; r.disabled = rd.disabled = !cr;
+    u.title = cu ? `Hoàn tác: ${this.stack[this.idx].label} (Ctrl+Z)` : 'Hoàn tác (Ctrl+Z)';
+    r.title = cr ? `Làm lại: ${this.stack[this.idx + 1].label} (Ctrl+Y)` : 'Làm lại (Ctrl+Y)';
+  }
+  bind(){
+    const [u, ud, r, rd] = this.btns.map(s => $(s));
+    u.addEventListener('click', () => this.undo()); r.addEventListener('click', () => this.redo());
+    ud.addEventListener('click', e => edHistMenu('undo', e.currentTarget, this, n => this.undo(n), n => this.redo(n), () => this.flush()));
+    rd.addEventListener('click', e => edHistMenu('redo', e.currentTarget, this, n => this.undo(n), n => this.redo(n), () => this.flush()));
+    this.reset();
+  }
+}
+const histBtns = p => `<span class="ed-undo"><button class="btn" id="${p}Undo" title="Hoàn tác (Ctrl+Z)" disabled><svg viewBox="0 0 20 20"><path d="M7.5 4 3.5 8l4 4"/><path d="M3.8 8h8.2a4.5 4.5 0 0 1 0 9H9"/></svg></button><button class="btn dd" id="${p}UndoDd" title="Danh sách các bước để hoàn tác" disabled>▾</button></span>`
+  + `<span class="ed-undo"><button class="btn" id="${p}Redo" title="Làm lại (Ctrl+Y)" disabled><svg viewBox="0 0 20 20"><path d="m12.5 4 4 4-4 4"/><path d="M16.2 8H8a4.5 4.5 0 0 0 0 9h3"/></svg></button><button class="btn dd" id="${p}RedoDd" title="Danh sách các bước để làm lại" disabled>▾</button></span>`;
 document.addEventListener('mousedown', e => { const m = $('#edHistMenu'); if (m && !m.contains(e.target) && !e.target.closest('.ed-undo')) m.remove(); });
+
+/* ---- Lịch sử màn hình chính (Ảnh → PDF): thêm/xóa/đổi thứ tự trang, xoay, cắt 4 góc, chế độ, bộ lọc, chỉnh tay ---- */
+const cl2 = a => a ? a.map(q => [...q]) : a;
+const pageState = p => ({ rot: p.rot, mode: p.mode, filter: p.filter, corners: cl2(p.corners), _scan: cl2(p._scan), _port: cl2(p._port), adj: { ...p.adj }, bg: p.bg, tol: p.tol, psize: p.psize });
+$('#btnAdd').insertAdjacentHTML('beforebegin', `<span class="hist-pair" title="Hoàn tác / Làm lại cho các trang ảnh">${histBtns('mh')}</span>`);
+$('#mgClose').insertAdjacentHTML('beforebegin', `<span class="hist-pair" style="margin-left:auto">${histBtns('mg')}</span>`);
+var MAIN_H = new History({
+  btns: ['#mhUndo', '#mhUndoDd', '#mhRedo', '#mhRedoDd'],
+  busy: () => crop.drag >= 0 || !$('#busy').classList.contains('hidden'),
+  snap(){
+    const pages = state.pages.map(p => [p, pageState(p)]);
+    return { pages, sel: state.selId, key: JSON.stringify(pages.map(([p, s]) => [p.id, s])) };
+  },
+  restore(sn, from){
+    const was = new Map(from.pages.map(([p, s]) => [p, JSON.stringify(s)]));
+    state.pages = sn.pages.map(([p]) => p);
+    for (const [p, s] of sn.pages){
+      const changed = was.get(p) !== JSON.stringify(s);
+      Object.assign(p, s, { corners: cl2(s.corners), _scan: cl2(s._scan), _port: cl2(s._port), adj: { ...s.adj } });
+      if (changed) queueThumb(p);
+    }
+    const ids = state.pages.map(p => p.id);
+    state.selId = ids.includes(state.selId) ? state.selId : ids.includes(sn.sel) ? sn.sel : (ids[0] ?? null);
+    crop.key = ''; renderList(); refreshEditor();
+    if (from.pages.length !== sn.pages.length || from.pages.some(([p], i) => sn.pages[i] && sn.pages[i][0] !== p)) queueAllThumbs();
+  },
+  describe(a, b){
+    const na = a.pages.length, nb = b.pages.length;
+    if (!nb && na) return `Xóa tất cả (${na} trang)`;
+    if (nb > na) return `Thêm ${nb - na} trang`;
+    if (nb < na) return `Xóa ${na - nb} trang`;
+    if (a.pages.some(([p], i) => b.pages[i][0] !== p)) return 'Đổi thứ tự trang';
+    const ch = b.pages.map(([p, s], i) => [i, a.pages[i][1], s]).filter(([, x, y]) => JSON.stringify(x) !== JSON.stringify(y));
+    if (!ch.length) return 'Thay đổi';
+    const [i, x, y] = ch[0], pre = ch.length > 1 ? `${ch.length} trang: ` : `Trang ${i + 1}: `;
+    if (x.rot !== y.rot) return pre + 'xoay';
+    if (x.mode !== y.mode) return pre + (y.mode === 'scan' ? 'chế độ Giấy tờ' : 'chế độ Chân dung');
+    if (x.filter !== y.filter) return pre + 'bộ lọc ' + ({ magic: 'Magic Color', bw: 'Đen trắng', original: 'Ảnh gốc' }[y.filter] || y.filter);
+    if (JSON.stringify(x.corners) !== JSON.stringify(y.corners)) return pre + 'cắt 4 góc';
+    const ak = ADJ.filter(([k]) => k && (x.adj[k] || 0) !== (y.adj[k] || 0));
+    if (ak.length > 2) return pre + 'chỉnh tay (' + ak.length + ' mục)';
+    if (ak.length) return pre + ak.map(([, n]) => n.replace(/ \(.*\)/, '').toLowerCase()).join(', ');
+    if (x.bg !== y.bg) return pre + (y.bg === 'white' ? 'chuyển nền trắng' : 'giữ nền gốc');
+    if (x.tol !== y.tol) return pre + 'độ nhạy xóa nền';
+    if (x.psize !== y.psize) return pre + 'kích thước ảnh';
+    return pre + 'thay đổi';
+  }
+});
+/* ---- Lịch sử GỘP ẢNH/PDF: thêm/bỏ file, đổi thứ tự, xoay, chọn trang, khổ giấy ---- */
+var MG_H = new History({
+  btns: ['#mgUndo', '#mgUndoDd', '#mgRedo', '#mgRedoDd'],
+  busy: () => !$('#busy').classList.contains('hidden'),
+  snap(){
+    const items = MG.items.map(it => [it, { rot: it.rot, range: it.range }]);
+    return { items, paper: MG.paper, key: JSON.stringify([items.map(([it, s]) => [it.id, s]), MG.paper]) };
+  },
+  restore(sn){
+    MG.items = sn.items.map(([it, s]) => Object.assign(it, s));
+    MG.paper = sn.paper; $$('#mgPaper button').forEach(x => x.classList.toggle('on', x.dataset.v === MG.paper));
+    mgRender();
+  },
+  describe(a, b){
+    const na = a.items.length, nb = b.items.length, nm = it => `"${it.name.length > 22 ? it.name.slice(0, 22) + '…' : it.name}"`;
+    if (nb > na) return nb - na > 1 ? `Thêm ${nb - na} file` : `Thêm ${nm(b.items[nb - 1][0])}`;
+    if (nb < na){ const gone = a.items.filter(([it]) => !b.items.some(([j]) => j === it)); return gone.length > 1 ? `Bỏ ${gone.length} file` : `Bỏ ${nm(gone[0][0])}`; }
+    if (a.items.some(([it], i) => b.items[i][0] !== it)) return 'Đổi thứ tự file';
+    if (a.paper !== b.paper) return 'Đổi khổ giấy';
+    const i = b.items.findIndex(([, s], k) => JSON.stringify(s) !== JSON.stringify(a.items[k][1])); if (i < 0) return 'Thay đổi';
+    return (a.items[i][1].rot !== b.items[i][1].rot ? 'Xoay ' : 'Chọn trang ') + nm(b.items[i][0]);
+  }
+});
+MAIN_H.bind(); MG_H.bind();
+// Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) cho màn hình chính và cửa sổ Gộp (trình sửa PDF có phím riêng)
+window.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const k = e.key.toLowerCase(); if (k !== 'z' && k !== 'y') return;
+  const open = id => !$(id).classList.contains('hidden');
+  if (open('#editModal') || open('#sigModal') || open('#previewModal') || open('#wordModal')) return;
+  const a = document.activeElement;
+  if (a && (a.tagName === 'TEXTAREA' || a.isContentEditable || (a.tagName === 'INPUT' && !/range|checkbox|radio|color|button/.test(a.type)))) return; // đang gõ chữ: để trình duyệt tự hoàn tác chữ
+  const H = open('#mergeModal') ? MG_H : MAIN_H;
+  e.preventDefault(); e.stopPropagation();
+  if (k === 'y' || e.shiftKey) H.redo(); else H.undo();
+}, true);
 function edSetAdding(on){
   if (on && ED.drawTool) edSetDrawTool(null);
   ED.adding = on; $('#edAddBtn').classList.toggle('primary', on);
