@@ -226,6 +226,11 @@ input[type=text]:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(37,99,2
 .tbox.new{box-shadow:0 0 0 1px dashed var(--pri)}
 .tbox.new:empty::before{content:'Nhập chữ…';color:#94a3b8;font-style:italic}
 .tbox.changed{box-shadow:0 0 0 1px rgba(22,163,74,.7)}
+#updBar{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:200;background:#fff;border:1px solid var(--pri);border-radius:12px;padding:8px 14px;box-shadow:0 8px 28px rgba(0,0,0,.18);font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ed-rot{position:absolute;left:8px;top:8px;z-index:3;display:flex;gap:4px;opacity:.25;transition:opacity .15s}
+.ed-page:hover .ed-rot{opacity:1}
+.ed-rot button{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:#fff;font-size:18px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.ed-rot button:hover{border-color:var(--pri);color:var(--pri)}
 .ed-scan{display:flex;align-items:center;gap:6px;font-size:13px;color:#334155;flex-wrap:wrap}
 .ed-scan select{padding:4px 6px}
 .ed-ocr-btn{position:absolute;right:10px;top:10px;z-index:3;border:0;border-radius:9px;padding:8px 14px;font-weight:700;background:var(--pri);color:#fff;box-shadow:0 4px 14px rgba(37,99,235,.35);cursor:pointer}
@@ -594,6 +599,8 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
       <h3>✏️ CHỈNH VĂN BẢN PDF <small id="edFileName" style="font-weight:400;color:var(--muted);font-size:13px"></small></h3>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn" id="edOpenBtn">📂 Mở PDF</button>
+        <button class="btn" id="edRotL" title="Xoay tất cả trang sang trái 90°">↺</button>
+        <button class="btn" id="edRotR" title="Xoay tất cả trang sang phải 90°">↻</button>
         <button class="btn" id="edAddBtn" title="Bấm vào chỗ trống trên trang để thêm chữ mới">＋ Thêm chữ</button>
         <button class="btn primary" id="edSave" disabled>⬇ Lưu PDF</button>
         <button class="btn" id="edClose">Đóng</button>
@@ -1945,7 +1952,7 @@ $('#mgFromScan').addEventListener('click', async () => {
    bằng đúng font gốc (lấy từ font cài trên máy), thiếu thì dùng Noto.
    ========================================================= */
 const ED = { pdf: null, bytes: null, name: '', pages: [], runs: new Map(), fonts: new Map(), sel: null, adding: false, uid: 0, obs: null, last: null,
-  dirty(){ for (const r of this.runs.values()) if (runChanged(r)) return true; return false; } };
+  dirty(){ for (const r of this.runs.values()) if (runChanged(r)) return true; return this.pages.some(P => P.rot !== P.page.rotate); } };
 const NOTO_BASE = 'https://cdn.jsdelivr.net/gh/googlefonts/noto-fonts@main/hinted/ttf/';
 const STD_FONTS = { times: 'Times New Roman', timesroman: 'Times New Roman', timesnewroman: 'Times New Roman', helvetica: 'Arial', arial: 'Arial', courier: 'Courier New', couriernew: 'Courier New' };
 const nrm = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -2006,24 +2013,49 @@ async function edOpen(f){
     edReset();
     Object.assign(ED, { pdf, bytes, name: f.name || 'file.pdf' });
     $('#edFileName').textContent = `· ${ED.name} (${pdf.numPages} trang)`;
-    const avail = Math.min(1000, $('#edScroll').clientWidth - 50);
+    ED.avail = Math.min(1000, $('#edScroll').clientWidth - 50);
     for (let n = 1; n <= pdf.numPages; n++){
       setBusy(n / pdf.numPages, `Trang ${n}/${pdf.numPages}`);
-      const page = await pdf.getPage(n), v1 = page.getViewport({ scale: 1 }), scale = Math.min(2.2, avail / v1.width);
-      const vp = page.getViewport({ scale }), el = document.createElement('div');
-      el.className = 'ed-page'; el.dataset.n = n; el.style.width = vp.width + 'px'; el.style.height = vp.height + 'px';
-      el.innerHTML = `<span class="pno">Trang ${n}</span><div class="ed-layer"></div>`;
-      const P = { n, page, vp, el, layer: el.querySelector('.ed-layer'), renderP: null, canvas: null, scan: false, ocr: null };
+      const page = await pdf.getPage(n), el = document.createElement('div');
+      el.className = 'ed-page'; el.dataset.n = n;
+      el.innerHTML = `<span class="pno">Trang ${n}</span><div class="ed-rot"><button data-d="-90" title="Xoay trang trái">↺</button><button data-d="90" title="Xoay trang phải">↻</button></div><div class="ed-layer"></div>`;
+      const P = { n, page, rot: page.rotate, vp: null, el, layer: el.querySelector('.ed-layer'), renderP: null, canvas: null, scan: false, ocr: null };
+      edSizePage(P);
+      el.querySelectorAll('.ed-rot button').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); edRotate([P], +b.dataset.d); }));
+      el.querySelector('.ed-rot').addEventListener('mousedown', e => e.stopPropagation());
       ED.pages.push(P); $('#edPages').appendChild(el); ED.obs.observe(el);
     }
     $('#edEmpty').classList.add('hidden'); $('#edSave').disabled = false; edCount();
     hideBusy();
   } catch(e){ console.error(e); hideBusy(); toast(e.message, 'err'); }
 }
+function edSizePage(P){
+  const v1 = P.page.getViewport({ scale: 1, rotation: P.rot }), scale = Math.min(2.2, ED.avail / v1.width);
+  P.vp = P.page.getViewport({ scale, rotation: P.rot });
+  P.el.style.width = P.vp.width + 'px'; P.el.style.height = P.vp.height + 'px';
+}
+/* Xoay trang (±90°): vẽ lại trang theo chiều mới; khi lưu chỉ đổi chiều hiển thị nên không giảm chất lượng */
+async function edRotate(list, d){
+  const lost = list.filter(P => [...ED.runs.values()].some(r => r.P === P && runChanged(r)) || P.ocr);
+  if (lost.length && !confirm(`Xoay trang sẽ bỏ các chỗ đã sửa / kết quả nhận dạng chữ trên ${lost.length > 1 ? lost.length + ' trang' : 'trang ' + lost[0].n}. Nên xoay trước rồi mới sửa. Tiếp tục?`)) return;
+  if (ED.sel && list.includes(ED.sel.P)) edSelect(null);
+  for (const P of list){
+    for (const r of [...ED.runs.values()]) if (r.P === P){ r.el && r.el.remove(); ED.runs.delete(r.id); }
+    P.rot = (P.rot + d + 360) % 360;
+    edSizePage(P);
+    if (P.canvas){ P.canvas.remove(); P.canvas = null; }
+    const ob = P.el.querySelector('.ed-ocr-btn'); if (ob) ob.remove();
+    P.ocr = null; P.scan = false; P.renderP = null;
+  }
+  const n = ED.pages.filter(p => p.scan).length;
+  $('#edScanN').textContent = n; $('#edScanBox').classList.toggle('hidden', !n);
+  for (const P of list) await edRenderPage(P);
+  edCount();
+}
 function edRenderPage(P){
   if (!P.renderP) P.renderP = (async () => {
     try {
-      const dpr = Math.min(2, window.devicePixelRatio || 1), vp = P.page.getViewport({ scale: P.vp.scale * dpr });
+      const dpr = Math.min(2, window.devicePixelRatio || 1), vp = P.page.getViewport({ scale: P.vp.scale * dpr, rotation: P.rot });
       const c = mk(vp.width, vp.height), x = c.getContext('2d', { willReadFrequently: true });
       x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
       await P.page.render({ canvasContext: x, viewport: vp }).promise;
@@ -2194,7 +2226,7 @@ function edAddAt(P, ev){
   const r = { id: ++ED.uid, P, isNew: true, x: px, y: py - st.size * 0.8, w: 0, size: st.size, hs: 1, asc: 0.9, desc: -0.22, ps: '',
     cls: (ED.fonts.get(st.fam) || {}).cls || 'serif', orig: '', text: '', fam: st.fam, bold: st.bold, italic: st.italic,
     color: st.color, bg: null, sampled: true, o: { fam: st.fam, bold: st.bold, italic: st.italic, size: st.size, color: st.color } };
-  if (P.page.rotate % 360) r.v = { x: (ev.clientX - b.left) / P.vp.scale, base: (ev.clientY - b.top) / P.vp.scale + st.size * 0.8 };
+  if (P.rot % 360) r.v = { x: (ev.clientX - b.left) / P.vp.scale, base: (ev.clientY - b.top) / P.vp.scale + st.size * 0.8 };
   ED.runs.set(r.id, r); P.layer.appendChild(edMakeBox(r)); edSetAdding(false);
   setTimeout(() => r.el.focus(), 0);
 }
@@ -2272,7 +2304,7 @@ async function edOcrPages(list){
       const P = list[k], base = k / list.length, part = 1 / list.length;
       setBusy(base, `Trang ${P.n}: đang chuẩn bị (lần đầu cần tải dữ liệu ngôn ngữ)…`);
       await edRenderPage(P);
-      const v1 = P.page.getViewport({ scale: 1 }), S = Math.min(4.17, 3600 / Math.max(v1.width, v1.height)), vp = P.page.getViewport({ scale: S });
+      const v1 = P.page.getViewport({ scale: 1, rotation: P.rot }), S = Math.min(4.17, 3600 / Math.max(v1.width, v1.height)), vp = P.page.getViewport({ scale: S, rotation: P.rot });
       const c = mk(vp.width, vp.height), x = c.getContext('2d', { willReadFrequently: true });
       x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
       await P.page.render({ canvasContext: x, viewport: vp }).promise;
@@ -2440,7 +2472,7 @@ async function edDrawTextImage(doc, page, r, text){
   const png = await doc.embedPng(await (await canvasToBlob(T.c, 'image/png')).arrayBuffer());
   if (r.v){
     const L = r.v.x - T.left / S, Tp = r.v.base - T.asc / S;
-    edDrawUpright(page, png, r.P.page.getViewport({ scale: 1 }), L, Tp, L + T.w / S, Tp + T.h / S);
+    edDrawUpright(page, png, r.P.page.getViewport({ scale: 1, rotation: r.P.rot }), L, Tp, L + T.w / S, Tp + T.h / S);
   } else page.drawImage(png, { x: r.x - T.left / S, y: r.y - (T.h - T.asc) / S, width: T.w / S, height: T.h / S });
 }
 /* Ước lượng nền giấy (bỏ nét mực): lọc sáng nhất theo cửa sổ rồi làm mượt */
@@ -2674,8 +2706,8 @@ async function edSave(){
   // Hỏi quyền dùng font trên máy ngay khi bấm (trình duyệt yêu cầu thao tác của người dùng)
   const lfP = 'queryLocalFonts' in window ? window.queryLocalFonts().catch(() => null) : Promise.resolve(null);
   if (ED.sel) edSelect(null);
-  const changes = [...ED.runs.values()].filter(runChanged);
-  if (!changes.length){ toast('Chưa sửa chỗ nào'); return; }
+  const changes = [...ED.runs.values()].filter(runChanged), rotated = ED.pages.filter(P => P.rot !== P.page.rotate);
+  if (!changes.length && !rotated.length){ toast('Chưa sửa chỗ nào'); return; }
   showBusy('Đang lưu PDF…'); ED.lastStrip = null;
   try {
     const { PDFDocument, rgb } = await ensurePdfLib();
@@ -2710,6 +2742,8 @@ async function edSave(){
       if (RX_COMPLEX.test(text) || r.P.scan || r.v) await edDrawTextImage(doc, page, r, text);
       else page.drawText(text, { x: r.x, y: r.y, size: r.size, font: await edGetFont(doc, r, text, local, cache, report), color: col(r.color) });
     }
+    // Xoay trang theo các nút ↺ ↻ (chỉ đổi chiều hiển thị, không làm giảm chất lượng)
+    for (const P of rotated) pages[P.n - 1].setRotation(window.PDFLib.degrees(P.rot));
     doc.setModificationDate(new Date());
     if (changes.some(r => r.scan || r.P.scan)) doc.setKeywords(['Nội dung trang scan đã được chỉnh sửa bằng Ảnh → PDF Scan']);
     setBusy(0.9, 'Đang ghi file…');
@@ -2724,7 +2758,7 @@ async function edSave(){
     if ($('#edFlat').checked){ setBusy(0.95, 'Đang chuyển trang đã sửa thành ảnh…'); out = await edFlatten(out, [...new Set(changes.map(r => r.P.n - 1))].sort((a, b) => a - b)); }
     const blob = new Blob([out], { type: 'application/pdf' }), name = ED.name.replace(/\.pdf$/i, '') + '_da_sua.pdf';
     saveBlob(blob, name); hideBusy();
-    toast(`✔ Đã lưu "${name}" · ${changes.length} chỗ sửa · ${fmtSize(blob.size)}`, 'ok');
+    toast(`✔ Đã lưu "${name}" · ${[changes.length ? changes.length + ' chỗ sửa' : '', rotated.length ? rotated.length + ' trang xoay' : ''].filter(Boolean).join(' · ')} · ${fmtSize(blob.size)}`, 'ok');
     if (ED.lastStrip && ED.lastStrip.fallback.length && !$('#edFlat').checked)
       toast(`Trang ${ED.lastStrip.fallback.join(', ')}: chữ cũ chỉ được che (vẫn còn ẩn bên dưới). Nếu cần xóa hẳn, tích ô "Chuyển các trang đã sửa thành ảnh" rồi lưu lại.`, '', { label: 'OK', fn(){} });
     const subs = [...report].filter(([, v]) => !v.ok);
@@ -2745,6 +2779,8 @@ $('#edClose').addEventListener('click', () => { edSelect(null); edSetAdding(fals
 $('#edFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) edOpen(f); });
 $('#edSave').addEventListener('click', edSave);
 $('#edAddBtn').addEventListener('click', () => { if (ED.pdf) edSetAdding(!ED.adding); else toast('Hãy mở file PDF trước', 'err'); });
+$('#edRotL').addEventListener('click', () => ED.pdf ? edRotate(ED.pages, -90) : toast('Hãy mở file PDF trước', 'err'));
+$('#edRotR').addEventListener('click', () => ED.pdf ? edRotate(ED.pages, 90) : toast('Hãy mở file PDF trước', 'err'));
 $('#edOcrAll').addEventListener('click', async () => {
   for (const P of ED.pages) await edRenderPage(P); // biết hết trang nào là scan
   const todo = ED.pages.filter(P => P.scan && !P.ocr);
@@ -2929,7 +2965,26 @@ $('#btnInstall').addEventListener('click', async () => {
 });
 window.addEventListener('appinstalled', () => { $('#btnInstall').classList.add('hidden'); });
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW:', e)));
+  window.addEventListener('load', async () => {
+    try {
+      const reg = await navigator.serviceWorker.register('sw.js');
+      // Hỏi máy chủ bản mới: khi mở lại cửa sổ và mỗi 20 phút (app cài trên máy thường mở rất lâu)
+      const check = () => reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+      setInterval(check, 20 * 60 * 1000);
+    } catch(e){ console.warn('SW:', e); }
+  });
+  // Có bản mới: chưa có việc dở thì tự tải lại, đang làm dở thì hiện thông báo để bấm tải lại
+  let hadCtrl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadCtrl){ hadCtrl = true; return; }
+    if (!state.pages.length && !ED.pdf && !document.querySelector('.modal:not(.hidden)')){ location.reload(); return; }
+    if ($('#updBar')) return;
+    const bar = document.createElement('div'); bar.id = 'updBar';
+    bar.innerHTML = '🔄 Đã có phiên bản mới của ứng dụng. <button class="btn sm primary">Tải lại ngay</button> <span style="opacity:.7">(lưu việc đang làm trước)</span>';
+    bar.querySelector('button').onclick = () => location.reload();
+    document.body.appendChild(bar);
+  });
 }
 // Mở ảnh bằng "Open with → PDF Scan" khi đã cài
 if ('launchQueue' in window){
