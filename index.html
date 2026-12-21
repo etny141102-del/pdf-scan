@@ -211,6 +211,16 @@ input[type=text]:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(37,99,2
 .ed-tools input[type=color]{width:34px;height:28px;border:1px solid var(--line);border-radius:6px;padding:1px;vertical-align:middle}
 .ed-tools .btn.on{background:var(--pri-50);border-color:var(--pri);color:var(--pri)}
 .ed-drawwrap{position:relative;display:inline-block}
+.ed-undo{display:inline-flex}
+.ed-undo .btn{border-radius:10px 0 0 10px;padding-left:10px;padding-right:8px}
+.ed-undo .btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+.ed-undo .btn.dd{border-radius:0 10px 10px 0;border-left:0;padding:0 7px;font-size:11px;color:var(--muted)}
+.ed-undo .btn:disabled{opacity:.4;cursor:default}
+.hist-menu{position:fixed;z-index:200;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.2);width:250px;font-size:13px;overflow:hidden}
+.hist-menu .list{max-height:300px;overflow:auto;padding:4px}
+.hist-menu .list button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#0f172a}
+.hist-menu .list button.on{background:#dbeafe}
+.hist-menu .foot{border-top:1px solid var(--line);padding:7px 12px;color:var(--muted);text-align:center;font-size:12px}
 .cpop{position:fixed;z-index:200;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.2);padding:10px 12px;width:252px;font-size:12.5px;user-select:none}
 .cpop h5{margin:8px 0 5px;font-size:12px;font-weight:700;color:#334155}
 .cpop h5:first-child{margin-top:0}
@@ -633,6 +643,12 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
       <h3>✏️ CHỈNH VĂN BẢN PDF <small id="edFileName" style="font-weight:400;color:var(--muted);font-size:13px"></small></h3>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn" id="edOpenBtn">📂 Mở PDF</button>
+        <span class="ed-undo">
+          <button class="btn" id="edUndo" title="Hoàn tác (Ctrl+Z)" disabled><svg viewBox="0 0 20 20"><path d="M7.5 4 3.5 8l4 4"/><path d="M3.8 8h8.2a4.5 4.5 0 0 1 0 9H9"/></svg></button><button class="btn dd" id="edUndoDd" title="Danh sách các bước để hoàn tác" disabled>▾</button>
+        </span>
+        <span class="ed-undo">
+          <button class="btn" id="edRedo" title="Làm lại (Ctrl+Y)" disabled><svg viewBox="0 0 20 20"><path d="m12.5 4 4 4-4 4"/><path d="M16.2 8H8a4.5 4.5 0 0 0 0 9h3"/></svg></button><button class="btn dd" id="edRedoDd" title="Danh sách các bước để làm lại" disabled>▾</button>
+        </span>
         <button class="btn" id="edRotL" title="Xoay tất cả trang sang trái 90°">↺</button>
         <button class="btn" id="edRotR" title="Xoay tất cả trang sang phải 90°">↻</button>
         <button class="btn" id="edAddBtn" title="Bấm vào chỗ trống trên trang để thêm chữ mới">＋ Thêm chữ</button>
@@ -2018,6 +2034,7 @@ $('#mgFromScan').addEventListener('click', async () => {
    ========================================================= */
 const ED = { pdf: null, bytes: null, name: '', pages: [], runs: new Map(), fonts: new Map(), sel: null, adding: false, uid: 0, obs: null, last: null,
   shapes: new Map(), shapeSel: null, drawTool: null, drag: null, hl: { color: '#fff200', pen: 12 },
+  hist: { stack: [], idx: 0, timer: null, pending: null },
   shapeStyle: { stroke: '#000000', sw: 1.5, dash: 'solid', fill: null, fillColor: '#fde68a' },
   dirty(){ for (const r of this.runs.values()) if (runChanged(r)) return true; return this.shapes.size > 0 || this.pages.some(P => P.rot !== P.page.rotate); } };
 const NOTO_BASE = 'https://cdn.jsdelivr.net/gh/googlefonts/noto-fonts@main/hinted/ttf/';
@@ -2083,6 +2100,7 @@ function edReset(){
   edAddCommonFonts();
   $('#edScanBox').classList.add('hidden');
   $('#edPages').innerHTML = ''; $('#edTools').classList.add('hidden'); $('#edHint').classList.remove('hidden');
+  edHistReset();
   ED.obs = new IntersectionObserver(es => es.forEach(en => {
     if (en.isIntersecting){ const P = ED.pages[+en.target.dataset.n - 1]; if (P) edRenderPage(P); }
   }), { root: $('#edScroll'), rootMargin: '900px 0px' });
@@ -2146,6 +2164,7 @@ async function edRotate(list, d){
   $('#edScanN').textContent = n; $('#edScanBox').classList.toggle('hidden', !n);
   for (const P of list) await edRenderPage(P);
   edCount();
+  edHistReset('Xoay trang'); // trang vẽ lại từ đầu → bắt đầu lịch sử mới (xoay ngược lại bằng ↺ ↻)
 }
 function edRenderPage(P){
   if (!P.renderP) P.renderP = (async () => {
@@ -2291,6 +2310,7 @@ function edPaint(r, active){
 function edSelect(r){
   const prev = ED.sel;
   if (prev && prev !== r){
+    edFlush(); // rời ô chữ → chốt các chữ vừa gõ thành 1 bước
     prev.el.classList.remove('sel');
     if (prev.isNew && !prev.text.trim()){ prev.el.remove(); ED.runs.delete(prev.id); }
     else edPaint(prev, false);
@@ -2321,6 +2341,98 @@ function edCount(){
   const n = [...ED.runs.values()].filter(runChanged).length, m = ED.shapes.size;
   $('#edCount').textContent = [n ? `Đã sửa ${n} chỗ` : '', m ? `${m} hình vẽ` : ''].filter(Boolean).join(' · ');
 }
+/* =========================================================
+   HOÀN TÁC / LÀM LẠI (Ctrl+Z / Ctrl+Y) — lưu ảnh chụp trạng thái sau mỗi thao tác
+   Ảnh chụp: các đoạn chữ đã sửa/thêm + toàn bộ hình vẽ/tô sáng (chữ chưa sửa không cần lưu)
+   ========================================================= */
+const HIST_MAX = 100;
+function edSnap(){
+  const runs = [];
+  for (const r of ED.runs.values()) if (r.isNew ? r.text.trim() : runChanged(r))
+    runs.push([r, { text: r.text, fam: r.fam, size: r.size, bold: r.bold, italic: r.italic, color: r.color, align: r.align || 'left', underline: !!r.underline }]);
+  const shapes = [...ED.shapes.values()].map(s => [s, { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, pts: s.pts ? s.pts.map(p => [...p]) : null, stroke: s.stroke, sw: s.sw, dash: s.dash, fill: s.fill }]);
+  return { runs, shapes, key: JSON.stringify([runs.map(([r, p]) => [r.id, p]), shapes.map(([s, p]) => [s.id, p])]) };
+}
+function edHistReset(label = 'Mở file'){
+  const H = ED.hist; clearTimeout(H.timer); H.pending = null;
+  H.stack = [{ label, snap: edSnap() }]; H.idx = 0; edHistUI();
+}
+function edCommit(label){
+  const H = ED.hist; if (!H.stack.length) return;
+  clearTimeout(H.timer); H.pending = null;
+  const snap = edSnap(); if (snap.key === H.stack[H.idx].snap.key) return;
+  H.stack.splice(H.idx + 1); H.stack.push({ label, snap });
+  if (H.stack.length > HIST_MAX + 1) H.stack.shift();
+  H.idx = H.stack.length - 1; edHistUI();
+}
+/* Gõ chữ, kéo thanh màu/cỡ…: gom lại thành 1 bước khi người dùng dừng tay */
+function edCommitSoon(label, ms = 700){
+  const H = ED.hist; clearTimeout(H.timer); H.pending = label;
+  H.timer = setTimeout(() => edCommit(label), ms);
+}
+function edFlush(){ const H = ED.hist; if (H.pending) edCommit(H.pending); }
+function edRestore(snap){
+  edSelect(null); edShapeSelect(null);
+  const want = new Map(snap.runs);
+  for (const r of [...ED.runs.values()]){
+    if (want.has(r)) continue;
+    if (r.isNew){ r.el && r.el.remove(); ED.runs.delete(r.id); }
+    else if (runChanged(r)){
+      Object.assign(r, { text: r.orig, fam: r.o.fam, bold: r.o.bold, italic: r.o.italic, size: r.o.size, color: r.o.color, align: r.o.align || 'left', underline: !!r.o.underline });
+      r.el.textContent = r.text; edPaint(r, false);
+    }
+  }
+  for (const [r, p] of snap.runs){
+    if (!ED.runs.has(r.id)){ if (!r.isNew) continue; ED.runs.set(r.id, r); r.P.layer.appendChild(edMakeBox(r)); }
+    Object.assign(r, p); r.el.textContent = r.text; edPaint(r, false);
+  }
+  const wantS = new Map(snap.shapes);
+  for (const s of [...ED.shapes.values()]) if (!wantS.has(s)){ s.g && s.g.remove(); s.g = null; ED.shapes.delete(s.id); }
+  for (const [s, p] of snap.shapes){
+    if (!ED.shapes.has(s.id)){ ED.shapes.set(s.id, s); if (s.g) s.g.remove(); s.g = null; }
+    Object.assign(s, p); if (p.pts) s.pts = p.pts.map(q => [...q]); else delete s.pts;
+    edShapeRender(s);
+  }
+  edCount();
+}
+function edUndo(n = 1){
+  edFlush(); const H = ED.hist; n = Math.min(n, H.idx); if (n < 1) return;
+  const labels = H.stack.slice(H.idx - n + 1, H.idx + 1).map(x => x.label);
+  H.idx -= n; edRestore(H.stack[H.idx].snap); edHistUI();
+  toast(n > 1 ? `↶ Đã hoàn tác ${n} bước` : `↶ Hoàn tác: ${labels[0]}`);
+}
+function edRedo(n = 1){
+  edFlush(); const H = ED.hist; n = Math.min(n, H.stack.length - 1 - H.idx); if (n < 1) return;
+  H.idx += n; edRestore(H.stack[H.idx].snap); edHistUI();
+  toast(n > 1 ? `↷ Đã làm lại ${n} bước` : `↷ Làm lại: ${H.stack[H.idx].label}`);
+}
+function edHistUI(){
+  const H = ED.hist; if (!$('#edUndo')) return;
+  const u = H.idx > 0, r = H.idx < H.stack.length - 1;
+  $('#edUndo').disabled = $('#edUndoDd').disabled = !u; $('#edRedo').disabled = $('#edRedoDd').disabled = !r;
+  $('#edUndo').title = u ? `Hoàn tác: ${H.stack[H.idx].label} (Ctrl+Z)` : 'Hoàn tác (Ctrl+Z)';
+  $('#edRedo').title = r ? `Làm lại: ${H.stack[H.idx + 1].label} (Ctrl+Y)` : 'Làm lại (Ctrl+Y)';
+}
+/* Danh sách các bước (như Word): rê chuột chọn nhiều bước, bấm để hoàn tác/làm lại tới đó */
+function edHistMenu(kind, btn){
+  const old = $('#edHistMenu'); if (old){ const same = old.dataset.kind === kind; old.remove(); if (same) return; }
+  edFlush(); const H = ED.hist;
+  const items = kind === 'undo' ? H.stack.slice(1, H.idx + 1).reverse() : H.stack.slice(H.idx + 1);
+  if (!items.length) return;
+  const m = document.createElement('div'); m.id = 'edHistMenu'; m.className = 'hist-menu'; m.dataset.kind = kind;
+  m.innerHTML = `<div class="list">${items.map((x, i) => `<button data-n="${i + 1}">${esc(x.label)}</button>`).join('')}</div><div class="foot">${kind === 'undo' ? 'Hoàn tác' : 'Làm lại'} 1 bước</div>`;
+  document.body.appendChild(m);
+  const b = btn.getBoundingClientRect();
+  m.style.left = clamp(b.left - 30, 8, innerWidth - m.offsetWidth - 8) + 'px'; m.style.top = (b.bottom + 4) + 'px';
+  const list = [...m.querySelectorAll('.list button')], foot = m.querySelector('.foot');
+  m.addEventListener('mouseover', e => {
+    const t = e.target.closest('button'); if (!t) return; const n = +t.dataset.n;
+    list.forEach((x, i) => x.classList.toggle('on', i < n));
+    foot.textContent = `${kind === 'undo' ? 'Hoàn tác' : 'Làm lại'} ${n} bước`;
+  });
+  m.addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; m.remove(); kind === 'undo' ? edUndo(+t.dataset.n) : edRedo(+t.dataset.n); });
+}
+document.addEventListener('mousedown', e => { const m = $('#edHistMenu'); if (m && !m.contains(e.target) && !e.target.closest('.ed-undo')) m.remove(); });
 function edSetAdding(on){
   if (on && ED.drawTool) edSetDrawTool(null);
   ED.adding = on; $('#edAddBtn').classList.toggle('primary', on);
@@ -2746,6 +2858,7 @@ async function edOcrPages(list){
   if (cancelExport) toast('Đã dừng nhận dạng');
   else if (done) toast(`✔ Đã nhận dạng ${done} trang. Bấm vào chữ để sửa (khung viền cam). Nhớ soát chữ nhận dạng.`, 'ok');
   edCount();
+  if (done) edHistReset('Nhận dạng chữ');
 }
 /* Biến kết quả OCR thành các đoạn sửa được: mỗi dòng, tách tiếp tại khoảng trống lớn (ô bảng, cột) */
 function edOcrRuns(data, P){
@@ -3271,6 +3384,7 @@ $('#edFontMore').addEventListener('click', async () => {
     if (ED.sel !== r) edSelect(r);
     r.text = r.el.textContent.replace(/[\r\n]+/g, ' '); edCount();
     if (r.align && r.align !== 'left') edPlace(r);
+    const t = r.text.trim(); edCommitSoon(r.isNew ? `Thêm chữ "${t.length > 24 ? t.slice(0, 24) + '…' : t}"` : `Sửa chữ "${t.length > 24 ? t.slice(0, 24) + '…' : t}"`);
   });
   wrap.addEventListener('keydown', e => {
     if (!e.target.closest('.tbox')) return;
@@ -3332,6 +3446,8 @@ $('#edFontMore').addEventListener('click', async () => {
   window.addEventListener('pointerup', e => {
     const d = ED.drag; if (!d) return; ED.drag = null;
     const s = d.s;
+    const label = d.mode === 'new' ? (HL.has(s.type) ? 'Tô sáng' : 'Vẽ ' + SHAPE[s.type].name.toLowerCase()) : d.mode === 'move' ? 'Di chuyển hình' : 'Đổi cỡ hình';
+    queueMicrotask(() => edCommit(label)); // chốt bước sau khi xử lý xong
     if (d.mode === 'new' && s.type === 'hl'){
       if (Math.hypot(s.x2 - s.x1, s.y2 - s.y1) < 3){ edShapeDelete(s); return; }
       edHlFromBox(s, e.altKey); edCount(); // giữ công cụ tô sáng để tô tiếp (Esc để thôi)
@@ -3348,13 +3464,25 @@ $('#edFontMore').addEventListener('click', async () => {
     edCount();
   });
   /* ---- Thanh định dạng hình ---- */
-  const shUpd = fn => () => { const s = ED.shapeSel; if (!s) return; fn(s, ED.shapeStyle); edShapeRender(s); edShapeSelUI(); };
+  const shUpd = fn => () => { const s = ED.shapeSel; if (!s) return; fn(s, ED.shapeStyle); edShapeRender(s); edShapeSelUI(); edCommitSoon(HL.has(s.type) ? 'Đổi màu tô sáng' : 'Định dạng hình', 400); };
   $('#shStroke').addEventListener('input', shUpd((s, st) => { s.stroke = $('#shStroke').value; if (HL.has(s.type)){ ED.hl.color = s.stroke; edHlSwatches(); } else st.stroke = s.stroke; }));
   $('#shWidth').addEventListener('input', shUpd((s, st) => { const v = parseFloat($('#shWidth').value); if (v >= 0.25 && v <= 40){ s.sw = v; if (s.type === 'hlpen') ED.hl.pen = v; else st.sw = v; } }));
   $('#shDash').addEventListener('change', shUpd((s, st) => s.dash = st.dash = $('#shDash').value));
   $('#shFillOn').addEventListener('change', shUpd((s, st) => { s.fill = $('#shFillOn').checked ? $('#shFill').value : null; st.fill = s.fill; }));
   $('#shFill').addEventListener('input', shUpd((s, st) => { st.fillColor = $('#shFill').value; if (!$('#shFillOn').disabled){ $('#shFillOn').checked = true; s.fill = st.fill = st.fillColor; } }));
-  $('#shDel').addEventListener('click', () => edShapeDelete(ED.shapeSel));
+  $('#shDel').addEventListener('click', () => { edShapeDelete(ED.shapeSel); edCommit('Xóa hình'); });
+  $('#edUndo').addEventListener('click', () => edUndo());
+  $('#edRedo').addEventListener('click', () => edRedo());
+  $('#edUndoDd').addEventListener('click', e => edHistMenu('undo', e.currentTarget));
+  $('#edRedoDd').addEventListener('click', e => edHistMenu('redo', e.currentTarget));
+  // Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) — kể cả khi đang gõ trong ô chữ
+  window.addEventListener('keydown', e => {
+    if ($('#editModal').classList.contains('hidden') || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const k = e.key.toLowerCase(); if (k !== 'z' && k !== 'y') return;
+    if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    e.preventDefault(); e.stopPropagation();
+    if (k === 'y' || e.shiftKey) edRedo(); else edUndo();
+  }, true);
   $('#shDup').addEventListener('click', () => edShapeDup());
   edShapePalette();
   ['#edColor', '#shStroke', '#shFill', '#sigCustom'].forEach(s => cpAttach($(s)));
@@ -3388,13 +3516,13 @@ $('#edFontMore').addEventListener('click', async () => {
     const k = r.P.vp.scale, q = edRect(r), el = r.el.getBoundingClientRect(), lb = r.P.layer.getBoundingClientRect();
     const L = Math.min(q.l, el.left - lb.left) / k, R = Math.max(q.l + q.w, el.right - lb.left) / k;
     const s = edShapeAdd(r.P, { type: 'hl', x1: L - 0.5, y1: q.t / k - 0.3, x2: R + 0.5, y2: (q.t + q.h) / k + 0.3, stroke: ED.hl.color, sw: 0, dash: 'solid', fill: null });
-    edSelect(null); edShapeSelect(s); edCount();
+    edSelect(null); edShapeSelect(s); edCount(); edCommit('Tô sáng');
   });
   $('#edShapes').addEventListener('click', e => {
     const sw = e.target.closest('button[data-hc]');
     if (sw){
       ED.hl.color = sw.dataset.hc; edHlSwatches();
-      const s = ED.shapeSel; if (s && HL.has(s.type)){ s.stroke = ED.hl.color; edShapeRender(s); $('#shStroke').value = s.stroke; }
+      const s = ED.shapeSel; if (s && HL.has(s.type)){ s.stroke = ED.hl.color; edShapeRender(s); $('#shStroke').value = s.stroke; edCommit('Đổi màu tô sáng'); }
       return;
     }
     const b = e.target.closest('button[data-t]'); if (!b) return;
@@ -3406,31 +3534,38 @@ function edShapeDup(){
   const s = ED.shapeSel; if (!s) return;
   const c = edShapeAdd(s.P, { type: s.type, x1: s.x1 + 12, y1: s.y1 + 12, x2: s.x2 + 12, y2: s.y2 + 12, stroke: s.stroke, sw: s.sw, dash: s.dash, fill: s.fill,
     ...(s.pts ? { pts: s.pts.map(p => [p[0] + 12, p[1] + 12]) } : {}) });
-  edShapeSelect(c); edCount();
+  edShapeSelect(c); edCount(); edCommit('Nhân bản hình');
 }
 function edShapeKey(e){
   if (e.key === 'Escape'){ if (ED.drawTool) edSetDrawTool(null); else { edSelect(null); edShapeSelect(null); } return; }
   const s = ED.shapeSel; if (!s) return;
-  if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); edShapeDelete(s); }
+  if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); edShapeDelete(s); edCommit('Xóa hình'); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd'){ e.preventDefault(); edShapeDup(); }
   else if (e.key.startsWith('Arrow')){
     e.preventDefault(); const st = e.shiftKey ? 10 : 1, dx = e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0, dy = e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0;
     s.x1 += dx; s.x2 += dx; s.y1 += dy; s.y2 += dy; if (s.pts) s.pts = s.pts.map(p => [p[0] + dx, p[1] + dy]);
-    edShapeRender(s); edShapeSelUI();
+    edShapeRender(s); edShapeSelUI(); edCommitSoon('Dịch chuyển hình', 600);
   }
 }
 {
-  const upd = fn => () => { const r = ED.sel; if (!r) return; fn(r); edPaint(r, true); ED.last = { fam: r.fam, size: r.size, bold: r.bold, italic: r.italic, color: r.color }; edCount(); };
-  $('#edFont').addEventListener('change', upd(r => r.fam = $('#edFont').value));
-  $('#edSize').addEventListener('input', upd(r => { const v = parseFloat($('#edSize').value); if (v >= 4 && v <= 200) r.size = v; }));
-  $('#edColor').addEventListener('input', upd(r => r.color = $('#edColor').value));
-  $('#edB').addEventListener('click', upd(r => { r.bold = !r.bold; $('#edB').classList.toggle('on', r.bold); }));
-  $('#edI').addEventListener('click', upd(r => { r.italic = !r.italic; $('#edI').classList.toggle('on', r.italic); }));
-  $('#edU').addEventListener('click', upd(r => { r.underline = !r.underline; $('#edU').classList.toggle('on', r.underline); }));
-  $$('#edAlign button').forEach(b => b.addEventListener('click', upd(r => {
+  // label: tên bước trong lịch sử hoàn tác; ms > 0: gom các thay đổi liên tiếp (gõ cỡ chữ, kéo màu) thành 1 bước
+  const upd = (label, fn, ms = 0) => () => {
+    const r = ED.sel; if (!r) return;
+    if (!ms) edFlush();
+    fn(r); edPaint(r, true); ED.last = { fam: r.fam, size: r.size, bold: r.bold, italic: r.italic, color: r.color }; edCount();
+    ms ? edCommitSoon(label, ms) : edCommit(label);
+  };
+  const ALN = { left: 'Căn trái', center: 'Căn giữa', right: 'Căn phải', justify: 'Căn đều' };
+  $('#edFont').addEventListener('change', upd('Đổi font', r => r.fam = $('#edFont').value));
+  $('#edSize').addEventListener('input', upd('Đổi cỡ chữ', r => { const v = parseFloat($('#edSize').value); if (v >= 4 && v <= 200) r.size = v; }, 600));
+  $('#edColor').addEventListener('input', upd('Đổi màu chữ', r => r.color = $('#edColor').value, 400));
+  $('#edB').addEventListener('click', upd('In đậm', r => { r.bold = !r.bold; $('#edB').classList.toggle('on', r.bold); }));
+  $('#edI').addEventListener('click', upd('In nghiêng', r => { r.italic = !r.italic; $('#edI').classList.toggle('on', r.italic); }));
+  $('#edU').addEventListener('click', upd('Gạch chân', r => { r.underline = !r.underline; $('#edU').classList.toggle('on', r.underline); }));
+  $$('#edAlign button').forEach(b => b.addEventListener('click', upd(ALN[b.dataset.a], r => {
     r.align = b.dataset.a; $$('#edAlign button').forEach(x => x.classList.toggle('on', x === b));
   })));
-  $('#edCase').addEventListener('change', upd(r => {
+  $('#edCase').addEventListener('change', upd('Đổi chữ hoa/thường', r => {
     const m = $('#edCase').value; $('#edCase').value = ''; if (!m) return;
     r.text = changeCase(r.text, m); r.el.textContent = r.text;
   }));
@@ -3439,15 +3574,17 @@ function edShapeKey(e){
   $$('#edAlign button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));
   $('#edRevert').addEventListener('click', () => {
     const r = ED.sel; if (!r) return;
-    if (r.isNew){ r.text = ''; edSelect(null); return; }
+    edFlush();
+    if (r.isNew){ r.text = ''; edSelect(null); edCommit('Bỏ chữ mới'); return; }
     Object.assign(r, { text: r.orig, fam: r.o.fam, bold: r.o.bold, italic: r.o.italic, size: r.o.size, color: r.o.color, align: r.o.align || 'left', underline: !!r.o.underline });
-    r.el.textContent = r.orig; edSelect(r);
+    r.el.textContent = r.orig; edSelect(r); edCommit('Khôi phục chữ gốc');
   });
   $('#edDel').addEventListener('click', () => {
     const r = ED.sel; if (!r) return;
+    edFlush();
     r.text = ''; r.el.textContent = '';
-    if (r.isNew){ edSelect(null); return; }
-    edPaint(r, true); edCount();
+    if (r.isNew){ edSelect(null); edCommit('Xóa chữ'); return; }
+    edPaint(r, true); edCount(); edCommit('Xóa chữ');
   });
 }
 
