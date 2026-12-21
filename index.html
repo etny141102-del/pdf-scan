@@ -211,6 +211,19 @@ input[type=text]:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(37,99,2
 .ed-tools input[type=color]{width:34px;height:28px;border:1px solid var(--line);border-radius:6px;padding:1px;vertical-align:middle}
 .ed-tools .btn.on{background:var(--pri-50);border-color:var(--pri);color:var(--pri)}
 .ed-drawwrap{position:relative;display:inline-block}
+.cpop{position:fixed;z-index:200;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.2);padding:10px 12px;width:252px;font-size:12.5px;user-select:none}
+.cpop h5{margin:8px 0 5px;font-size:12px;font-weight:700;color:#334155}
+.cpop h5:first-child{margin-top:0}
+.cpop .row{display:grid;grid-template-columns:repeat(10,20px);gap:0 3.5px}
+.cpop .row.gap{gap:3.5px}
+.cpop .row+.row{margin-top:0}
+.cpop .theme .row:first-child{margin-bottom:5px}
+.cpop .c{width:20px;height:18px;border:1px solid rgba(0,0,0,.12);padding:0;cursor:pointer;border-radius:0}
+.cpop .c:hover{outline:2px solid #f59e0b;outline-offset:0;z-index:1;position:relative}
+.cpop .c.on{outline:2px solid var(--pri);outline-offset:1px;z-index:1;position:relative}
+.cpop .more{display:flex;align-items:center;gap:8px;width:100%;margin-top:10px;padding:6px 4px;border:0;border-top:1px solid var(--line);background:none;cursor:pointer;font-size:13px;color:#0f172a;text-align:left}
+.cpop .more:hover{background:#f1f5f9}
+.cpop .more i{width:18px;height:18px;border-radius:4px;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
 .ed-shapes{position:fixed;z-index:95;max-width:calc(100vw - 16px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:10px 12px;width:330px}
 .ed-shapes h4{margin:2px 0 6px;font-size:12.5px;color:#334155}
 .ed-shapes .grid{display:flex;flex-wrap:wrap;gap:2px;margin-bottom:8px}
@@ -2531,6 +2544,84 @@ function edConstrain(kind, ax, ay, x, y){
   const m = Math.max(Math.abs(x - ax), Math.abs(y - ay));
   return [ax + Math.sign(x - ax || 1) * m, ay + Math.sign(y - ay || 1) * m];
 }
+/* =========================================================
+   Bảng màu gợi ý kiểu Word: màu chủ đề (kèm sắc nhạt/đậm), màu chuẩn, màu dùng gần đây, Màu khác…
+   Gắn vào các ô <input type="color">; chọn màu sẽ đổi giá trị ô và phát sự kiện input/change như bình thường.
+   ========================================================= */
+const CP_THEME = ['#ffffff', '#000000', '#e8e8e8', '#0e2841', '#156082', '#e97132', '#196b24', '#0f9ed5', '#a02b93', '#4ea72e'];
+const CP_STD = [['#c00000', 'Đỏ đậm'], ['#ff0000', 'Đỏ'], ['#ffc000', 'Cam'], ['#ffff00', 'Vàng'], ['#92d050', 'Xanh lá nhạt'],
+  ['#00b050', 'Xanh lá'], ['#00b0f0', 'Xanh da trời'], ['#0070c0', 'Xanh dương'], ['#002060', 'Xanh đậm'], ['#7030a0', 'Tím']];
+function cpHsl(hex){
+  const n = parseInt(hex.slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  let h = 0, s = 0;
+  if (d){ s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
+  return [h, s, l];
+}
+function cpHex(h, s, l){
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return '#' + [r, g, b].map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
+}
+/* 5 sắc độ dưới mỗi màu chủ đề, cùng quy tắc như Office (+ là nhạt hơn, − là đậm hơn) */
+function cpShades(hex){
+  const [h, s, l] = cpHsl(hex);
+  const steps = l > 0.97 ? [-.05, -.15, -.25, -.35, -.5] : l < 0.03 ? [.5, .35, .25, .15, .05]
+    : l > 0.8 ? [-.1, -.25, -.5, -.75, -.9] : l < 0.2 ? [.9, .75, .5, .25, .1] : [.8, .6, .4, -.25, -.5];
+  return steps.map(p => [cpHex(h, s, p > 0 ? l + (1 - l) * p : l * (1 + p)), (p > 0 ? 'Nhạt hơn ' : 'Đậm hơn ') + Math.round(Math.abs(p) * 100) + '%']);
+}
+const CP = { pop: null, input: null, recent: (() => { try { return JSON.parse(localStorage.getItem('pdfscan-recent-colors')) || []; } catch { return []; } })() };
+function cpPick(c, close = true){
+  const inp = CP.input; if (!inp) return;
+  c = c.toLowerCase(); inp.value = c;
+  CP.recent = [c, ...CP.recent.filter(x => x !== c)].slice(0, 10);
+  try { localStorage.setItem('pdfscan-recent-colors', JSON.stringify(CP.recent)); } catch {}
+  inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+  if (close) cpClose();
+}
+function cpClose(){ if (CP.pop) CP.pop.remove(); CP.pop = null; CP.input = null; }
+function cpOpen(inp){
+  cpClose(); CP.input = inp;
+  const cur = (inp.value || '').toLowerCase(), sw = (c, t) => `<button class="c${c === cur ? ' on' : ''}" data-c="${c}" title="${t} (${c.toUpperCase()})" style="background:${c}"></button>`;
+  const shades = CP_THEME.map(cpShades);
+  const pop = document.createElement('div'); pop.className = 'cpop';
+  pop.innerHTML = '<h5>Màu chủ đề</h5><div class="theme">'
+    + `<div class="row">${CP_THEME.map(c => sw(c, 'Màu chủ đề')).join('')}</div>`
+    + [0, 1, 2, 3, 4].map(i => `<div class="row">${shades.map(col => sw(col[i][0], col[i][1])).join('')}</div>`).join('') + '</div>'
+    + `<h5>Màu chuẩn</h5><div class="row gap">${CP_STD.map(([c, t]) => sw(c, t)).join('')}</div>`
+    + (CP.recent.length ? `<h5>Màu gần đây</h5><div class="row gap">${CP.recent.map(c => sw(c, 'Màu gần đây')).join('')}</div>` : '')
+    + '<button class="more"><i></i>Màu khác…</button>';
+  document.body.appendChild(pop); CP.pop = pop;
+  const b = inp.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = clamp(b.left, 8, innerWidth - w - 8) + 'px';
+  pop.style.top = (b.bottom + 6 + h > innerHeight - 8 ? Math.max(8, b.top - h - 6) : b.bottom + 6) + 'px';
+  pop.addEventListener('mousedown', e => e.preventDefault()); // giữ con trỏ trong ô chữ đang sửa
+  pop.addEventListener('click', e => {
+    const c = e.target.closest('.c'); if (c){ cpPick(c.dataset.c); return; }
+    if (e.target.closest('.more')){ // mở bảng chọn màu đầy đủ của trình duyệt
+      const el = inp; cpClose(); el._cpNative = true;
+      try { el.showPicker ? el.showPicker() : el.click(); } catch { el.click(); }
+      setTimeout(() => { el._cpNative = false; }, 400);
+    }
+  });
+}
+function cpAttach(inp){
+  if (!inp || inp._cp) return; inp._cp = true;
+  inp.addEventListener('click', e => {
+    if (inp._cpNative) return;
+    e.preventDefault();
+    if (CP.input === inp) cpClose(); else cpOpen(inp);
+  });
+  inp.addEventListener('change', () => { // màu chọn trong bảng đầy đủ cũng vào "Màu gần đây"
+    const c = inp.value.toLowerCase(); if (CP.recent[0] === c) return;
+    CP.recent = [c, ...CP.recent.filter(x => x !== c)].slice(0, 10);
+    try { localStorage.setItem('pdfscan-recent-colors', JSON.stringify(CP.recent)); } catch {}
+  });
+}
+document.addEventListener('mousedown', e => { if (CP.pop && !CP.pop.contains(e.target) && e.target !== CP.input) cpClose(); }, true);
+document.addEventListener('keydown', e => { if (CP.pop && e.key === 'Escape'){ e.stopPropagation(); cpClose(); } }, true);
+window.addEventListener('resize', cpClose);
+document.addEventListener('scroll', e => { if (CP.pop && !CP.pop.contains(e.target)) cpClose(); }, true);
 function edHlSwatches(){
   $$('#edShapes .sw').forEach(x => x.classList.toggle('on', x.parentElement.dataset.hc.toLowerCase() === ED.hl.color.toLowerCase()));
 }
@@ -3266,6 +3357,7 @@ $('#edFontMore').addEventListener('click', async () => {
   $('#shDel').addEventListener('click', () => edShapeDelete(ED.shapeSel));
   $('#shDup').addEventListener('click', () => edShapeDup());
   edShapePalette();
+  ['#edColor', '#shStroke', '#shFill', '#sigCustom'].forEach(s => cpAttach($(s)));
   // Thanh công cụ cao/thấp đi khi chọn chữ/hình → giữ trang đứng yên dưới con trỏ (không bị nhảy khi đang kéo)
   if ('ResizeObserver' in window){
     let lastH = $('#edBar').offsetHeight;
