@@ -1,14 +1,20 @@
 /* Service worker: cho phép cài ứng dụng và dùng khi mất mạng.
    Khi sửa index.html, tăng VERSION để máy người dùng nhận bản mới. */
-const VERSION = 'v3';
+const VERSION = 'v5';
 const CACHE = 'pdfscan-' + VERSION;
 const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
   'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
+  'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js',
+  'https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js'
 ];
+// Bộ nhận dạng chữ (worker, lõi wasm, dữ liệu ngôn ngữ) và font dự phòng Noto: lưu lại khi dùng lần đầu
+const OCR_RUNTIME = /^https:\/\/cdn\.jsdelivr\.net\/(npm\/(tesseract\.js|tesseract\.js-core|@tesseract\.js-data)[@/]|gh\/googlefonts\/noto-fonts@)/;
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
@@ -56,6 +62,18 @@ self.addEventListener('fetch', e => {
       if (hit) return hit;
       const res = await fetch(new Request(req.url, { mode: 'cors' }));
       if (res.ok) c.put(req.url, res.clone());
+      return res;
+    })());
+    return;
+  }
+
+  if (OCR_RUNTIME.test(req.url)){
+    e.respondWith((async () => {
+      const c = await caches.open(CACHE);
+      const hit = await c.match(req.url);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok || res.type === 'opaque') c.put(req.url, res.clone());
       return res;
     })());
   }
