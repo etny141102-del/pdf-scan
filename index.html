@@ -210,6 +210,23 @@ input[type=text]:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(37,99,2
 .ed-tools input[type=number]{width:64px;padding:5px 6px;border:1px solid var(--line);border-radius:7px}
 .ed-tools input[type=color]{width:34px;height:28px;border:1px solid var(--line);border-radius:6px;padding:1px;vertical-align:middle}
 .ed-tools .btn.on{background:var(--pri-50);border-color:var(--pri);color:var(--pri)}
+.ed-drawwrap{position:relative;display:inline-block}
+.ed-shapes{position:fixed;z-index:95;max-width:calc(100vw - 16px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:10px 12px;width:330px}
+.ed-shapes h4{margin:2px 0 6px;font-size:12.5px;color:#334155}
+.ed-shapes .grid{display:flex;flex-wrap:wrap;gap:2px;margin-bottom:8px}
+.ed-shapes button{width:34px;height:30px;border:1px solid transparent;border-radius:6px;background:none;cursor:pointer;display:grid;place-items:center;padding:0}
+.ed-shapes button:hover{border-color:var(--pri);background:var(--pri-50)}
+.ed-shapes svg{width:22px;height:22px;overflow:visible}
+.ed-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:2}
+.ed-svg.drawing{pointer-events:all;cursor:crosshair}
+.ed-svg .hit{pointer-events:stroke;cursor:move}
+.ed-svg .hit.area{pointer-events:all}
+.ed-svg .hdl{pointer-events:all;cursor:pointer}
+#edDrawBtn.primary{color:#fff}
+.ed-grp{display:inline-flex;gap:2px}
+.btn.ico{padding:4px 6px;line-height:0}
+.btn.ico svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}
+.ed-tools select.ed-case{width:auto;max-width:170px}
 .ed-count{margin-left:auto;font-size:12.5px;color:var(--pri);font-weight:600}
 .ed-scroll{flex:1;min-height:0;overflow:auto;background:#cfd6e0;position:relative}
 .ed-empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#475569;padding:20px}
@@ -602,6 +619,10 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
         <button class="btn" id="edRotL" title="Xoay tất cả trang sang trái 90°">↺</button>
         <button class="btn" id="edRotR" title="Xoay tất cả trang sang phải 90°">↻</button>
         <button class="btn" id="edAddBtn" title="Bấm vào chỗ trống trên trang để thêm chữ mới">＋ Thêm chữ</button>
+        <span class="ed-drawwrap">
+          <button class="btn" id="edDrawBtn" title="Vẽ hình, mũi tên, đường kẻ">⬠ Vẽ hình ▾</button>
+          <div class="ed-shapes hidden" id="edShapes"></div>
+        </span>
         <button class="btn primary" id="edSave" disabled>⬇ Lưu PDF</button>
         <button class="btn" id="edClose">Đóng</button>
       </div>
@@ -633,9 +654,34 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
         <label>Cỡ <input type="number" id="edSize" min="4" max="200" step="0.5"></label>
         <button class="btn sm" id="edB" title="Đậm"><b>B</b></button>
         <button class="btn sm" id="edI" title="Nghiêng"><i>I</i></button>
+        <button class="btn sm" id="edU" title="Gạch chân"><u>U</u></button>
+        <span class="ed-grp" id="edAlign">
+          <button class="btn sm ico" data-a="left" title="Căn trái"><svg viewBox="0 0 16 16"><path d="M2 3h12M2 6.3h8M2 9.6h12M2 12.9h8"/></svg></button>
+          <button class="btn sm ico" data-a="center" title="Căn giữa"><svg viewBox="0 0 16 16"><path d="M2 3h12M4 6.3h8M2 9.6h12M4 12.9h8"/></svg></button>
+          <button class="btn sm ico" data-a="right" title="Căn phải"><svg viewBox="0 0 16 16"><path d="M2 3h12M6 6.3h8M2 9.6h12M6 12.9h8"/></svg></button>
+          <button class="btn sm ico" data-a="justify" title="Căn đều hai bên (giãn chữ cho kín khung cũ)"><svg viewBox="0 0 16 16"><path d="M2 3h12M2 6.3h12M2 9.6h12M2 12.9h12"/></svg></button>
+        </span>
+        <select id="edCase" title="Đổi kiểu chữ hoa / thường" class="ed-case">
+          <option value="">Aa ▾</option>
+          <option value="sentence">Viết hoa đầu câu.</option>
+          <option value="lower">chữ thường</option>
+          <option value="upper">CHỮ IN HOA</option>
+          <option value="title">Viết Hoa Đầu Mỗi Từ</option>
+          <option value="toggle">đẢO cHỮ hOA/tHƯỜNG</option>
+        </select>
         <label>Màu <input type="color" id="edColor"></label>
         <button class="btn sm" id="edRevert" title="Trả về chữ gốc">↺ Chữ gốc</button>
         <button class="btn sm danger" id="edDel" title="Xóa đoạn chữ này">🗑 Xóa chữ</button>
+      </div>
+      <div class="ed-tools hidden" id="edShapeTools">
+        <b style="font-size:13px">Hình vẽ:</b>
+        <label>Màu nét <input type="color" id="shStroke"></label>
+        <label>Độ dày <input type="number" id="shWidth" min="0.25" max="30" step="0.25"></label>
+        <label>Kiểu nét <select id="shDash" style="width:auto"><option value="solid">━━ Liền</option><option value="dash">╍╍ Gạch</option><option value="dot">┈┈ Chấm</option></select></label>
+        <label class="chk" id="shFillLbl"><input type="checkbox" id="shFillOn"> Tô nền</label>
+        <input type="color" id="shFill" title="Màu nền">
+        <button class="btn sm" id="shDup" title="Nhân bản hình (Ctrl+D)">⧉ Nhân bản</button>
+        <button class="btn sm danger" id="shDel" title="Xóa hình (phím Delete)">🗑 Xóa hình</button>
       </div>
       <span class="ed-count" id="edCount"></span>
     </div>
@@ -1620,7 +1666,7 @@ $('#btnClear').addEventListener('click', () => {
 // Phím tắt
 window.addEventListener('keydown', e => {
   if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) return;
-  if (!$('#editModal').classList.contains('hidden')){ if (e.key === 'Escape') edSelect(null); return; }
+  if (!$('#editModal').classList.contains('hidden')){ edShapeKey(e); return; }
   if (!$('#mergeModal').classList.contains('hidden')){ if (e.key === 'Escape') $('#mergeModal').classList.add('hidden'); return; }
   if (!$('#previewModal').classList.contains('hidden')){ if (e.key === 'Escape') closePreview(); return; }
   if (!$('#sigModal').classList.contains('hidden')){ if (e.key === 'Escape') closeSig(); return; }
@@ -1952,7 +1998,9 @@ $('#mgFromScan').addEventListener('click', async () => {
    bằng đúng font gốc (lấy từ font cài trên máy), thiếu thì dùng Noto.
    ========================================================= */
 const ED = { pdf: null, bytes: null, name: '', pages: [], runs: new Map(), fonts: new Map(), sel: null, adding: false, uid: 0, obs: null, last: null,
-  dirty(){ for (const r of this.runs.values()) if (runChanged(r)) return true; return this.pages.some(P => P.rot !== P.page.rotate); } };
+  shapes: new Map(), shapeSel: null, drawTool: null, drag: null,
+  shapeStyle: { stroke: '#000000', sw: 1.5, dash: 'solid', fill: null, fillColor: '#fde68a' },
+  dirty(){ for (const r of this.runs.values()) if (runChanged(r)) return true; return this.shapes.size > 0 || this.pages.some(P => P.rot !== P.page.rotate); } };
 const NOTO_BASE = 'https://cdn.jsdelivr.net/gh/googlefonts/noto-fonts@main/hinted/ttf/';
 const STD_FONTS = { times: 'Times New Roman', timesroman: 'Times New Roman', timesnewroman: 'Times New Roman', helvetica: 'Arial', arial: 'Arial', courier: 'Courier New', couriernew: 'Courier New' };
 const nrm = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -1985,13 +2033,32 @@ function famCss(key){
 function runChanged(r){
   if (r.isNew) return !!r.text.trim();
   const o = r.o;
-  return r.text !== r.orig || r.fam !== o.fam || r.bold !== o.bold || r.italic !== o.italic || Math.abs(r.size - o.size) > 0.01 || r.color !== o.color;
+  return r.text !== r.orig || r.fam !== o.fam || r.bold !== o.bold || r.italic !== o.italic || Math.abs(r.size - o.size) > 0.01 || r.color !== o.color
+    || (r.align || 'left') !== (o.align || 'left') || !!r.underline !== !!o.underline;
 }
+/* Đổi kiểu chữ hoa/thường như Word */
+function changeCase(t, mode){
+  const up = s => s.toLocaleUpperCase('vi'), lo = s => s.toLocaleLowerCase('vi');
+  if (mode === 'upper') return up(t);
+  if (mode === 'lower') return lo(t);
+  if (mode === 'title') return lo(t).replace(/(^|[\s(\[{"'“‘\-\/])(\p{L})/gu, (m, a, b) => a + up(b));
+  if (mode === 'sentence') return lo(t).replace(/(^\s*|[.!?…]\s+)(\p{L})/gu, (m, a, b) => a + up(b));
+  if (mode === 'toggle') return [...t].map(c => c === up(c) ? lo(c) : up(c)).join('');
+  return t;
+}
+/* Độ lệch ngang (pt) khi căn lề: so với khung chữ cũ rộng r.w (chữ mới thêm: căn quanh điểm bấm) */
+function alignDx(r, tw){
+  const a = r.align || 'left', w = r.w || 0;
+  return a === 'center' ? (w - tw) / 2 : a === 'right' ? w - tw : 0;
+}
+const measureCtx = mk(1, 1).getContext('2d');
+function edFontCss(r, px){ return `${r.italic ? 'italic ' : ''}${r.bold ? 700 : 400} ${px}px ${famCss(r.fam)}`; }
 function edReset(){
   if (ED.obs) ED.obs.disconnect();
   if (ED.pdf) ED.pdf.destroy();
-  Object.assign(ED, { pdf: null, bytes: null, name: '', pages: [], sel: null, adding: false, last: null });
-  ED.runs.clear(); ED.fonts.clear();
+  Object.assign(ED, { pdf: null, bytes: null, name: '', pages: [], sel: null, adding: false, last: null, shapeSel: null, drawTool: null, drag: null });
+  ED.runs.clear(); ED.fonts.clear(); ED.shapes.clear();
+  if ($('#edShapeTools')){ $('#edShapeTools').classList.add('hidden'); $('#edDrawBtn').classList.remove('primary'); }
   ED.fonts.set('Noto Serif', { cls: 'serif', fallback: true, inFile: false });
   ED.fonts.set('Noto Sans', { cls: 'sans', fallback: true, inFile: false });
   edAddCommonFonts();
@@ -2018,8 +2085,8 @@ async function edOpen(f){
       setBusy(n / pdf.numPages, `Trang ${n}/${pdf.numPages}`);
       const page = await pdf.getPage(n), el = document.createElement('div');
       el.className = 'ed-page'; el.dataset.n = n;
-      el.innerHTML = `<span class="pno">Trang ${n}</span><div class="ed-rot"><button data-d="-90" title="Xoay trang trái">↺</button><button data-d="90" title="Xoay trang phải">↻</button></div><div class="ed-layer"></div>`;
-      const P = { n, page, rot: page.rotate, vp: null, el, layer: el.querySelector('.ed-layer'), renderP: null, canvas: null, scan: false, ocr: null };
+      el.innerHTML = `<span class="pno">Trang ${n}</span><div class="ed-rot"><button data-d="-90" title="Xoay trang trái">↺</button><button data-d="90" title="Xoay trang phải">↻</button></div><div class="ed-layer"></div><svg class="ed-svg" xmlns="${SVGNS}" preserveAspectRatio="none"></svg>`;
+      const P = { n, page, rot: page.rotate, vp: null, el, layer: el.querySelector('.ed-layer'), svg: el.querySelector('.ed-svg'), renderP: null, canvas: null, scan: false, ocr: null };
       edSizePage(P);
       el.querySelectorAll('.ed-rot button').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); edRotate([P], +b.dataset.d); }));
       el.querySelector('.ed-rot').addEventListener('mousedown', e => e.stopPropagation());
@@ -2033,6 +2100,7 @@ function edSizePage(P){
   const v1 = P.page.getViewport({ scale: 1, rotation: P.rot }), scale = Math.min(2.2, ED.avail / v1.width);
   P.vp = P.page.getViewport({ scale, rotation: P.rot });
   P.el.style.width = P.vp.width + 'px'; P.el.style.height = P.vp.height + 'px';
+  if (P.svg) P.svg.setAttribute('viewBox', `0 0 ${fx(v1.width)} ${fx(v1.height)}`);
 }
 /* Xoay trang (±90°): vẽ lại trang theo chiều mới; khi lưu chỉ đổi chiều hiển thị nên không giảm chất lượng */
 async function edRotate(list, d){
@@ -2041,8 +2109,16 @@ async function edRotate(list, d){
   if (ED.sel && list.includes(ED.sel.P)) edSelect(null);
   for (const P of list){
     for (const r of [...ED.runs.values()]) if (r.P === P){ r.el && r.el.remove(); ED.runs.delete(r.id); }
+    // hình đã vẽ xoay theo trang
+    const W0 = P.vp.width / P.vp.scale, H0 = P.vp.height / P.vp.scale;
+    const tf = d > 0 ? (x, y) => [H0 - y, x] : (x, y) => [y, W0 - x];
     P.rot = (P.rot + d + 360) % 360;
     edSizePage(P);
+    for (const s of ED.shapes.values()) if (s.P === P){
+      [s.x1, s.y1] = tf(s.x1, s.y1); [s.x2, s.y2] = tf(s.x2, s.y2); if (s.pts) s.pts = s.pts.map(p => tf(p[0], p[1]));
+      edShapeRender(s);
+    }
+    if (ED.shapeSel && ED.shapeSel.P === P) edShapeSelUI();
     if (P.canvas){ P.canvas.remove(); P.canvas = null; }
     const ob = P.el.querySelector('.ed-ocr-btn'); if (ob) ob.remove();
     P.ocr = null; P.scan = false; P.renderP = null;
@@ -2135,9 +2211,19 @@ function edMakeBox(r){
   return el;
 }
 function edPlace(r){
-  const q = edRect(r), el = r.el, s = r.P.vp.scale;
-  Object.assign(el.style, { left: q.l + 'px', top: q.t + 'px', minWidth: Math.max(q.w, 8) + 'px', height: q.h + 'px', lineHeight: q.h + 'px',
-    fontSize: r.size * s + 'px', fontFamily: famCss(r.fam), fontWeight: r.bold ? 700 : 400, fontStyle: r.italic ? 'italic' : 'normal' });
+  const q = edRect(r), el = r.el, s = r.P.vp.scale, a = r.align || 'left';
+  let left = q.l, width = '', minW = Math.max(q.w, 8);
+  if (a === 'justify' && q.w > 8){ width = q.w + 'px'; }
+  else if (a !== 'left'){
+    // khung vẫn phủ kín chỗ chữ cũ; chữ dài hơn khung thì khung nới ra theo hướng căn
+    measureCtx.font = edFontCss(r, r.size * s);
+    const tw = measureCtx.measureText(r.text || ' ').width;
+    if (tw > q.w){ left = q.l + alignDx(r, tw / s) * s; width = Math.ceil(tw) + 'px'; } else width = q.w + 'px';
+    minW = 8;
+  }
+  Object.assign(el.style, { left: left + 'px', top: q.t + 'px', minWidth: minW + 'px', width, height: q.h + 'px', lineHeight: q.h + 'px',
+    fontSize: r.size * s + 'px', fontFamily: famCss(r.fam), fontWeight: r.bold ? 700 : 400, fontStyle: r.italic ? 'italic' : 'normal',
+    textDecoration: r.underline ? 'underline' : 'none', textAlign: a, textAlignLast: a === 'justify' ? 'justify' : 'auto' });
 }
 /* Lấy màu nền quanh chữ và màu chữ từ ảnh trang đã vẽ */
 function edSample(r){
@@ -2197,7 +2283,9 @@ function edSelect(r){
   r.el.classList.add('sel'); edPaint(r, true);
   edFontOptions();
   $('#edFont').value = r.fam; $('#edSize').value = +r.size.toFixed(1); $('#edColor').value = r.color;
-  $('#edB').classList.toggle('on', r.bold); $('#edI').classList.toggle('on', r.italic);
+  $('#edB').classList.toggle('on', r.bold); $('#edI').classList.toggle('on', r.italic); $('#edU').classList.toggle('on', !!r.underline);
+  $$('#edAlign button').forEach(b => b.classList.toggle('on', b.dataset.a === (r.align || 'left')));
+  if (ED.shapeSel) edShapeSelect(null);
   $('#edTools').classList.remove('hidden'); $('#edHint').classList.add('hidden');
   ED.last = { fam: r.fam, size: r.size, bold: r.bold, italic: r.italic, color: r.color };
   edCount();
@@ -2211,10 +2299,11 @@ function edFontOptions(){
     + `<optgroup label="Font dự phòng (đủ tiếng Việt)">${fb.map(k => `<option>${esc(k)}</option>`).join('')}</optgroup>`;
 }
 function edCount(){
-  const n = [...ED.runs.values()].filter(runChanged).length;
-  $('#edCount').textContent = n ? `Đã sửa ${n} chỗ` : '';
+  const n = [...ED.runs.values()].filter(runChanged).length, m = ED.shapes.size;
+  $('#edCount').textContent = [n ? `Đã sửa ${n} chỗ` : '', m ? `${m} hình vẽ` : ''].filter(Boolean).join(' · ');
 }
 function edSetAdding(on){
+  if (on && ED.drawTool) edSetDrawTool(null);
   ED.adding = on; $('#edAddBtn').classList.toggle('primary', on);
   ED.pages.forEach(P => P.layer.classList.toggle('adding', on));
   $('#edHint').textContent = on ? 'Bấm vào chỗ trống trên trang để đặt chữ mới.' : 'Bấm vào chữ bất kỳ trên trang để sửa.';
@@ -2229,6 +2318,178 @@ function edAddAt(P, ev){
   if (P.rot % 360) r.v = { x: (ev.clientX - b.left) / P.vp.scale, base: (ev.clientY - b.top) / P.vp.scale + st.size * 0.8 };
   ED.runs.set(r.id, r); P.layer.appendChild(edMakeBox(r)); edSetAdding(false);
   setTimeout(() => r.el.focus(), 0);
+}
+
+/* =========================================================
+   VẼ HÌNH / ĐƯỜNG NÉT (như Word). Toạ độ: điểm (pt) trên trang đang hiển thị, gốc trên-trái.
+   Khi lưu vẽ thành nét vector trong PDF (sắc nét, không phải ảnh).
+   ========================================================= */
+const SVGNS = 'http://www.w3.org/2000/svg';
+const SHAPE_DEFS = [
+  ['rect', 'Hình chữ nhật', 'shape', 'box'], ['rrect', 'Chữ nhật bo góc', 'shape', 'box'], ['ellipse', 'Hình tròn / elip', 'shape', 'box'],
+  ['triangle', 'Tam giác', 'shape', 'box'], ['rtri', 'Tam giác vuông', 'shape', 'box'], ['diamond', 'Hình thoi', 'shape', 'box'],
+  ['snip', 'Chữ nhật cắt góc', 'shape', 'box'], ['rarrow', 'Mũi tên khối sang phải', 'shape', 'box'], ['darrow', 'Mũi tên khối xuống', 'shape', 'box'],
+  ['star', 'Ngôi sao', 'shape', 'box'], ['lbrace', 'Ngoặc nhọn {', 'shape', 'box'], ['rbrace', 'Ngoặc nhọn }', 'shape', 'box'], ['arc', 'Cung tròn', 'shape', 'box'],
+  ['line', 'Đường thẳng', 'line', 'line'], ['arrow', 'Mũi tên', 'line', 'line'], ['dblarrow', 'Mũi tên hai đầu', 'line', 'line'],
+  ['elbow', 'Đường gấp khúc', 'line', 'line'], ['elbowArrow', 'Gấp khúc có mũi tên', 'line', 'line'], ['elbowDbl', 'Gấp khúc hai đầu mũi tên', 'line', 'line'],
+  ['curve', 'Đường cong', 'line', 'line'], ['curveArrow', 'Đường cong có mũi tên', 'line', 'line'], ['curveDbl', 'Đường cong hai đầu mũi tên', 'line', 'line'],
+  ['freeform', 'Hình tự do (khép kín, tô được nền)', 'line', 'pts'], ['scribble', 'Nét vẽ tay', 'line', 'pts']
+];
+const SHAPE = Object.fromEntries(SHAPE_DEFS.map(([t, name, grp, kind]) => [t, { name, grp, kind }]));
+const CLOSED = new Set(['rect', 'rrect', 'ellipse', 'triangle', 'rtri', 'diamond', 'snip', 'rarrow', 'darrow', 'star', 'freeform']);
+const KAPPA = 0.5523;
+const fx = v => +(+v).toFixed(2), PT = (x, y) => `${fx(x)} ${fx(y)}`;
+const headLen = s => 3 + s.sw * 3.2;
+const dashArr = s => s.dash === 'dash' ? [s.sw * 4, s.sw * 2.5] : s.dash === 'dot' ? [0.01, s.sw * 2.2] : [];
+function shapeBox(s){
+  if (s.pts){ const xs = s.pts.map(p => p[0]), ys = s.pts.map(p => p[1]); return { L: Math.min(...xs), T: Math.min(...ys), R: Math.max(...xs), B: Math.max(...ys) }; }
+  return { L: Math.min(s.x1, s.x2), T: Math.min(s.y1, s.y2), R: Math.max(s.x1, s.x2), B: Math.max(s.y1, s.y2) };
+}
+/* Hình học của 1 hình: đường SVG (toạ độ pt) + các đầu mũi tên [đỉnh x, y, hướng từ x, y] */
+function shapeGeom(s){
+  const t = s.type, kind = SHAPE[t].kind, heads = [];
+  if (kind === 'pts') return { d: 'M' + s.pts.map(p => PT(p[0], p[1])).join(' L') + (t === 'freeform' ? ' Z' : ''), heads };
+  if (kind === 'line'){
+    let { x1, y1, x2, y2 } = s; const hl = headLen(s), h1 = /dbl/i.test(t), h2 = /arrow|dbl/i.test(t);
+    const pull = (ax, ay, bx, by, len) => { const n = Math.hypot(bx - ax, by - ay); return n < len * 1.5 ? [bx, by] : [bx - (bx - ax) / n * len, by - (by - ay) / n * len]; };
+    if (/^elbow/.test(t)){
+      const xm = (x1 + x2) / 2, flat = Math.abs(x2 - x1) < 1;
+      const fE = flat ? [x1, y1] : [xm, y2], fS = flat ? [x2, y2] : [xm, y1];
+      if (h2) heads.push([x2, y2, ...fE]); if (h1) heads.push([x1, y1, ...fS]);
+      const e = h2 ? pull(...fE, x2, y2, hl * 0.6) : [x2, y2], b = h1 ? pull(...fS, x1, y1, hl * 0.6) : [x1, y1];
+      return { d: flat ? `M${PT(...b)} L${PT(...e)}` : `M${PT(...b)} L${PT(xm, y1)} L${PT(xm, y2)} L${PT(...e)}`, heads };
+    }
+    if (/^curve/.test(t)){
+      const xm = (x1 + x2) / 2, flat = Math.abs(x2 - x1) < 1;
+      const fE = flat ? [x1, y1] : [xm, y2], fS = flat ? [x2, y2] : [xm, y1];
+      if (h2) heads.push([x2, y2, ...fE]); if (h1) heads.push([x1, y1, ...fS]);
+      const e = h2 ? pull(...fE, x2, y2, hl * 0.6) : [x2, y2], b = h1 ? pull(...fS, x1, y1, hl * 0.6) : [x1, y1];
+      return { d: `M${PT(...b)} C${PT(xm, y1)} ${PT(xm, y2)} ${PT(...e)}`, heads };
+    }
+    if (h2) heads.push([x2, y2, x1, y1]); if (h1) heads.push([x1, y1, x2, y2]);
+    const e = h2 ? pull(x1, y1, x2, y2, hl * 0.6) : [x2, y2], b = h1 ? pull(x2, y2, x1, y1, hl * 0.6) : [x1, y1];
+    return { d: `M${PT(...b)} L${PT(...e)}`, heads };
+  }
+  const { L, T, R, B } = shapeBox(s), w = R - L, h = B - T, cx = (L + R) / 2, cy = (T + B) / 2, K = KAPPA;
+  let d = '';
+  switch (t){
+    case 'rect': d = `M${PT(L, T)} L${PT(R, T)} L${PT(R, B)} L${PT(L, B)} Z`; break;
+    case 'rrect': { const r = Math.min(w, h) * 0.18, k = r * (1 - K);
+      d = `M${PT(L + r, T)} L${PT(R - r, T)} C${PT(R - k, T)} ${PT(R, T + k)} ${PT(R, T + r)} L${PT(R, B - r)} C${PT(R, B - k)} ${PT(R - k, B)} ${PT(R - r, B)}`
+        + ` L${PT(L + r, B)} C${PT(L + k, B)} ${PT(L, B - k)} ${PT(L, B - r)} L${PT(L, T + r)} C${PT(L, T + k)} ${PT(L + k, T)} ${PT(L + r, T)} Z`; break; }
+    case 'ellipse': { const rx = w / 2, ry = h / 2;
+      d = `M${PT(L, cy)} C${PT(L, cy - K * ry)} ${PT(cx - K * rx, T)} ${PT(cx, T)} C${PT(cx + K * rx, T)} ${PT(R, cy - K * ry)} ${PT(R, cy)}`
+        + ` C${PT(R, cy + K * ry)} ${PT(cx + K * rx, B)} ${PT(cx, B)} C${PT(cx - K * rx, B)} ${PT(L, cy + K * ry)} ${PT(L, cy)} Z`; break; }
+    case 'triangle': d = `M${PT(cx, T)} L${PT(R, B)} L${PT(L, B)} Z`; break;
+    case 'rtri': d = `M${PT(L, T)} L${PT(R, B)} L${PT(L, B)} Z`; break;
+    case 'diamond': d = `M${PT(cx, T)} L${PT(R, cy)} L${PT(cx, B)} L${PT(L, cy)} Z`; break;
+    case 'snip': { const c = Math.min(w, h) * 0.22; d = `M${PT(L, T)} L${PT(R - c, T)} L${PT(R, T + c)} L${PT(R, B)} L${PT(L, B)} Z`; break; }
+    case 'rarrow': { const sh = h * 0.25, a = Math.min(w * 0.5, h * 0.5);
+      d = `M${PT(L, T + sh)} L${PT(R - a, T + sh)} L${PT(R - a, T)} L${PT(R, cy)} L${PT(R - a, B)} L${PT(R - a, B - sh)} L${PT(L, B - sh)} Z`; break; }
+    case 'darrow': { const sh = w * 0.25, a = Math.min(h * 0.5, w * 0.5);
+      d = `M${PT(L + sh, T)} L${PT(R - sh, T)} L${PT(R - sh, B - a)} L${PT(R, B - a)} L${PT(cx, B)} L${PT(L, B - a)} L${PT(L + sh, B - a)} Z`; break; }
+    case 'star': { const p = [];
+      for (let i = 0; i < 10; i++){ const an = (-90 + i * 36) * Math.PI / 180, k = i % 2 ? 0.382 : 1; p.push(PT(cx + w / 2 * k * Math.cos(an), T + h * 0.525 + h * 0.525 * k * Math.sin(an))); }
+      d = 'M' + p.join(' L') + ' Z'; break; }
+    case 'lbrace': { const a = h * 0.1;
+      d = `M${PT(R, T)} C${PT(cx, T)} ${PT(cx, T)} ${PT(cx, T + a)} L${PT(cx, cy - a)} C${PT(cx, cy)} ${PT(cx, cy)} ${PT(L, cy)}`
+        + ` C${PT(cx, cy)} ${PT(cx, cy)} ${PT(cx, cy + a)} L${PT(cx, B - a)} C${PT(cx, B)} ${PT(cx, B)} ${PT(R, B)}`; break; }
+    case 'rbrace': { const a = h * 0.1;
+      d = `M${PT(L, T)} C${PT(cx, T)} ${PT(cx, T)} ${PT(cx, T + a)} L${PT(cx, cy - a)} C${PT(cx, cy)} ${PT(cx, cy)} ${PT(R, cy)}`
+        + ` C${PT(cx, cy)} ${PT(cx, cy)} ${PT(cx, cy + a)} L${PT(cx, B - a)} C${PT(cx, B)} ${PT(cx, B)} ${PT(L, B)}`; break; }
+    case 'arc': d = `M${PT(L, T)} C${PT(L + K * w, T)} ${PT(R, B - K * h)} ${PT(R, B)}`; break;
+  }
+  return { d, heads };
+}
+function headD(tx, ty, fx0, fy0, len){
+  let dx = tx - fx0, dy = ty - fy0; const n = Math.hypot(dx, dy); if (n < 1e-6) return '';
+  dx /= n; dy /= n; const bx = tx - dx * len, by = ty - dy * len, w = len * 0.45;
+  return `M${PT(tx, ty)} L${PT(bx - dy * w, by + dx * w)} L${PT(bx + dy * w, by - dx * w)} Z`;
+}
+function shapeSvg(s, hitW){
+  const g = shapeGeom(s), closed = CLOSED.has(s.type), round = s.type === 'scribble' || s.type === 'freeform';
+  const fill = closed && s.fill ? s.fill : 'none', da = dashArr(s).map(fx).join(' ');
+  return `<path d="${g.d}" fill="${fill}" stroke="${s.stroke}" stroke-width="${s.sw}" stroke-dasharray="${da}" stroke-linecap="round" stroke-linejoin="${round ? 'round' : 'miter'}"/>`
+    + g.heads.map(h => `<path d="${headD(...h, headLen(s))}" fill="${s.stroke}"/>`).join('')
+    + (hitW ? `<path class="hit${closed ? ' area' : ''}" d="${g.d}" fill="${closed ? 'transparent' : 'none'}" stroke="transparent" stroke-width="${Math.max(s.sw, hitW)}"/>` : '');
+}
+function edShapeRender(s){
+  if (!s.g){
+    s.g = document.createElementNS(SVGNS, 'g'); s.g.classList.add('shp'); s.g.dataset.sid = s.id;
+    s.P.svg.insertBefore(s.g, s.P.svg.querySelector('.selui'));
+  }
+  s.g.innerHTML = shapeSvg(s, 9 / s.P.vp.scale);
+}
+function edShapeHandles(s){
+  if (SHAPE[s.type].kind === 'line') return [[s.x1, s.y1], [s.x2, s.y2]];
+  const { L, T, R, B } = shapeBox(s), cx = (L + R) / 2, cy = (T + B) / 2;
+  return [[L, T], [cx, T], [R, T], [R, cy], [R, B], [cx, B], [L, B], [L, cy]];
+}
+function edShapeSelUI(){
+  ED.pages.forEach(P => { const u = P.svg && P.svg.querySelector('.selui'); if (u) u.remove(); });
+  const s = ED.shapeSel; if (!s) return;
+  const k = s.P.vp.scale, u = document.createElementNS(SVGNS, 'g'); u.classList.add('selui');
+  let h = '';
+  if (SHAPE[s.type].kind !== 'line'){
+    const { L, T, R, B } = shapeBox(s);
+    h += `<rect x="${fx(L)}" y="${fx(T)}" width="${fx(R - L)}" height="${fx(B - T)}" fill="none" stroke="#2563eb" stroke-width="${1 / k}" stroke-dasharray="${4 / k} ${3 / k}" pointer-events="none"/>`;
+  }
+  const cur = ['nwse', 'ns', 'nesw', 'ew', 'nwse', 'ns', 'nesw', 'ew'];
+  edShapeHandles(s).forEach((p, i) => h += `<circle class="hdl" data-h="${i}" cx="${fx(p[0])}" cy="${fx(p[1])}" r="${5 / k}" fill="#fff" stroke="#2563eb" stroke-width="${1.6 / k}" style="cursor:${SHAPE[s.type].kind === 'line' ? 'move' : cur[i] + '-resize'}"/>`);
+  u.innerHTML = h; s.P.svg.appendChild(u);
+}
+function edShapeSelect(s){
+  if (s && ED.sel) edSelect(null);
+  ED.shapeSel = s || null; edShapeSelUI();
+  $('#edShapeTools').classList.toggle('hidden', !s);
+  if (s){
+    $('#edTools').classList.add('hidden'); $('#edHint').classList.add('hidden');
+    const cl = CLOSED.has(s.type);
+    $('#shStroke').value = s.stroke; $('#shWidth').value = s.sw; $('#shDash').value = s.dash;
+    $('#shFillOn').checked = cl && !!s.fill; $('#shFillOn').disabled = !cl; $('#shFill').disabled = !cl;
+    $('#shFill').value = s.fill || ED.shapeStyle.fillColor; $('#shFillLbl').style.opacity = cl ? 1 : 0.45;
+  } else if (!ED.sel) $('#edHint').classList.remove('hidden');
+}
+function edShapeDelete(s){
+  if (!s) return;
+  s.g && s.g.remove(); ED.shapes.delete(s.id);
+  if (ED.shapeSel === s) edShapeSelect(null);
+  edCount();
+}
+function edShapeAdd(P, base){
+  const s = Object.assign({ id: ++ED.uid, P }, base); if (s.pts) s.pts = s.pts.map(p => [...p]);
+  ED.shapes.set(s.id, s); edShapeRender(s); return s;
+}
+function edSetDrawTool(t){
+  ED.drawTool = t || null;
+  if (t){ edSetAdding(false); edSelect(null); edShapeSelect(null); }
+  ED.pages.forEach(P => P.svg && P.svg.classList.toggle('drawing', !!t));
+  $('#edDrawBtn').classList.toggle('primary', !!t);
+  $('#edHint').textContent = t ? `Kéo chuột trên trang để vẽ "${SHAPE[t].name}" · giữ Shift để vẽ thẳng/vuông · Esc để thôi` : 'Bấm vào chữ bất kỳ trên trang để sửa.';
+}
+function edSvgPt(P, e){ const b = P.svg.getBoundingClientRect(), k = P.vp.scale; return [(e.clientX - b.left) / k, (e.clientY - b.top) / k]; }
+function edShapeSnap(s){ return { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, pts: s.pts && s.pts.map(p => [...p]) }; }
+/* Giữ Shift: đường thẳng theo bội số 45°, hình vuông/tròn đều */
+function edConstrain(kind, ax, ay, x, y){
+  if (kind === 'line'){
+    const an = Math.round(Math.atan2(y - ay, x - ax) / (Math.PI / 4)) * (Math.PI / 4), len = Math.hypot(x - ax, y - ay);
+    return [ax + Math.cos(an) * len, ay + Math.sin(an) * len];
+  }
+  const m = Math.max(Math.abs(x - ax), Math.abs(y - ay));
+  return [ax + Math.sign(x - ax || 1) * m, ay + Math.sign(y - ay || 1) * m];
+}
+function edShapePalette(){
+  const icon = t => {
+    const kind = SHAPE[t].kind, s = { type: t, sw: 1.3, dash: 'solid', stroke: '#334155', fill: null, x1: 2, y1: 4, x2: 20, y2: 18 };
+    if (kind === 'line') Object.assign(s, { x1: 2, y1: 19, x2: 20, y2: 3 });
+    if (t === 'scribble') s.pts = [[2, 14], [5, 6], [8, 15], [11, 6], [14, 16], [17, 7], [20, 12]];
+    if (t === 'freeform') s.pts = [[3, 16], [6, 4], [12, 9], [19, 3], [17, 19], [9, 14]];
+    if (/arrow|dbl/i.test(t) && kind === 'line') s.sw = 1.1;
+    return `<svg viewBox="0 0 22 22">${shapeSvg(s, 0)}</svg>`;
+  };
+  const sec = (grp, title) => `<h4>${title}</h4><div class="grid">${SHAPE_DEFS.filter(d => d[2] === grp).map(d => `<button data-t="${d[0]}" title="${d[1]}">${icon(d[0])}</button>`).join('')}</div>`;
+  $('#edShapes').innerHTML = sec('shape', 'Hình') + sec('line', 'Đường kẻ / mũi tên')
+    + '<div style="font-size:11.5px;color:var(--muted)">Chọn hình rồi kéo chuột trên trang. Bấm vào hình đã vẽ để kéo di chuyển, kéo chấm tròn để đổi cỡ, phím Delete để xóa.</div>';
 }
 
 /* =========================================================
@@ -2451,14 +2712,25 @@ function edFitFont(P, sc, text, opt = {}){
 }
 /* Vẽ chữ bằng trình duyệt (đúng mọi ngôn ngữ) ở độ phân giải S px/pt */
 function edTextCanvas(r, text, S, color){
-  const fs = r.size * S, font = `${r.italic ? 'italic ' : ''}${r.bold ? 700 : 400} ${fs}px ${famCss(r.fam)}`;
+  const fs = r.size * S, font = edFontCss(r, fs);
   const m = mk(1, 1).getContext('2d'); m.font = font;
   const mt = m.measureText(text), pad = Math.ceil(fs * 0.08) + 2;
-  const left = Math.ceil(mt.actualBoundingBoxLeft) + pad, right = Math.ceil(mt.actualBoundingBoxRight) + pad;
-  const asc = Math.ceil(mt.actualBoundingBoxAscent) + pad, desc = Math.ceil(mt.actualBoundingBoxDescent) + pad;
+  // Căn đều 2 bên: giãn khoảng cách giữa các từ cho chữ kín đúng bề rộng khung cũ
+  const words = text.split(/ +/).filter(Boolean), target = (r.align === 'justify' && r.w) ? r.w * S : 0;
+  let pos = null, adv = mt.width, inkR = mt.actualBoundingBoxRight;
+  if (target > mt.width && words.length > 1){
+    const ws = words.map(w => m.measureText(w)), sum = ws.reduce((s, q) => s + q.width, 0), gap = (target - sum) / (words.length - 1);
+    pos = []; let xx = 0; ws.forEach(q => { pos.push(xx); xx += q.width + gap; });
+    const last = ws[ws.length - 1]; adv = target; inkR = pos[pos.length - 1] + last.actualBoundingBoxRight;
+  }
+  const ul = r.underline ? { y: Math.max(2, fs * 0.11), t: Math.max(1, fs * 0.055) } : null;
+  const left = Math.ceil(mt.actualBoundingBoxLeft) + pad, right = Math.ceil(Math.max(inkR, adv)) + pad;
+  const asc = Math.ceil(mt.actualBoundingBoxAscent) + pad, desc = Math.ceil(Math.max(mt.actualBoundingBoxDescent, ul ? ul.y + ul.t : 0)) + pad;
   const c = mk(left + right, asc + desc), x = c.getContext('2d');
-  x.font = font; x.fillStyle = color || r.color || '#000'; x.fillText(text, left, asc);
-  return { c, left, asc, w: c.width, h: c.height, inkLeft: mt.actualBoundingBoxLeft };
+  x.font = font; x.fillStyle = color || r.color || '#000';
+  if (pos) words.forEach((w, i) => x.fillText(w, left + pos[i], asc)); else x.fillText(text, left, asc);
+  if (ul) x.fillRect(left, asc + ul.y, adv, ul.t);
+  return { c, left, asc, w: c.width, h: c.height, inkLeft: mt.actualBoundingBoxLeft, adv };
 }
 /* Đặt ảnh theo hình chữ nhật (L,T,R,B) của trang đang hiển thị (pixel theo vp) — tự tính chiều xoay của trang */
 function edDrawUpright(page, img, vp, L, T, R, B){
@@ -2469,11 +2741,11 @@ function edDrawUpright(page, img, vp, L, T, R, B){
 }
 async function edDrawTextImage(doc, page, r, text){
   const S = 4, T = edTextCanvas(r, text, S);
-  const png = await doc.embedPng(await (await canvasToBlob(T.c, 'image/png')).arrayBuffer());
+  const png = await doc.embedPng(await (await canvasToBlob(T.c, 'image/png')).arrayBuffer()), dx = alignDx(r, T.adv / S);
   if (r.v){
-    const L = r.v.x - T.left / S, Tp = r.v.base - T.asc / S;
+    const L = r.v.x + dx - T.left / S, Tp = r.v.base - T.asc / S;
     edDrawUpright(page, png, r.P.page.getViewport({ scale: 1, rotation: r.P.rot }), L, Tp, L + T.w / S, Tp + T.h / S);
-  } else page.drawImage(png, { x: r.x - T.left / S, y: r.y - (T.h - T.asc) / S, width: T.w / S, height: T.h / S });
+  } else page.drawImage(png, { x: r.x + dx - T.left / S, y: r.y - (T.h - T.asc) / S, width: T.w / S, height: T.h / S });
 }
 /* Ước lượng nền giấy (bỏ nét mực): lọc sáng nhất theo cửa sổ rồi làm mượt */
 function edBgEstimate(img, w, h, rad){
@@ -2503,7 +2775,7 @@ async function edScanPatch(doc, page, r, text){
   const T = text.trim() ? edTextCanvas(r, text, S) : null;
   const e = Math.max(2, Math.round(lh * 0.1));
   const er = { L: sc.x0 - e, T: sc.y0 - e, R: sc.x1 + e, B: sc.y1 + e }; // vùng xóa chữ cũ
-  const ox = sc.x0 + (T ? T.inkLeft : 0); // gốc vẽ chữ mới: mép trái nét chữ trùng chữ cũ
+  const ox = sc.x0 + (T ? T.inkLeft + alignDx(r, T.adv / S) * S : 0); // gốc vẽ chữ mới: mép trái nét chữ trùng chữ cũ (+ căn lề)
   let L = er.L, Tp = er.T, R = er.R, B = er.B;
   if (T){ L = Math.min(L, ox - T.left); R = Math.max(R, ox - T.left + T.w); Tp = Math.min(Tp, sc.base - T.asc); B = Math.max(B, sc.base - T.asc + T.h); }
   L = clamp(Math.floor(L), 0, W - 1); Tp = clamp(Math.floor(Tp), 0, H - 1); R = clamp(Math.ceil(R), L + 1, W); B = clamp(Math.ceil(B), Tp + 1, H);
@@ -2706,8 +2978,10 @@ async function edSave(){
   // Hỏi quyền dùng font trên máy ngay khi bấm (trình duyệt yêu cầu thao tác của người dùng)
   const lfP = 'queryLocalFonts' in window ? window.queryLocalFonts().catch(() => null) : Promise.resolve(null);
   if (ED.sel) edSelect(null);
-  const changes = [...ED.runs.values()].filter(runChanged), rotated = ED.pages.filter(P => P.rot !== P.page.rotate);
-  if (!changes.length && !rotated.length){ toast('Chưa sửa chỗ nào'); return; }
+  if (ED.shapeSel) edShapeSelect(null);
+  if (ED.drawTool) edSetDrawTool(null);
+  const changes = [...ED.runs.values()].filter(runChanged), rotated = ED.pages.filter(P => P.rot !== P.page.rotate), shapes = [...ED.shapes.values()];
+  if (!changes.length && !rotated.length && !shapes.length){ toast('Chưa sửa chỗ nào'); return; }
   showBusy('Đang lưu PDF…'); ED.lastStrip = null;
   try {
     const { PDFDocument, rgb } = await ensurePdfLib();
@@ -2740,7 +3014,35 @@ async function edSave(){
       if (!text.trim()) continue;
       // Chữ cần dựng hình phức tạp (Khmer, Thái, Ả Rập…) hoặc chữ thêm trên trang scan: vẽ bằng trình duyệt cho đúng
       if (RX_COMPLEX.test(text) || r.P.scan || r.v) await edDrawTextImage(doc, page, r, text);
-      else page.drawText(text, { x: r.x, y: r.y, size: r.size, font: await edGetFont(doc, r, text, local, cache, report), color: col(r.color) });
+      else {
+        const font = await edGetFont(doc, r, text, local, cache, report), tw = font.widthOfTextAtSize(text, r.size), words = text.split(/ +/).filter(Boolean);
+        let adv = tw;
+        if (r.align === 'justify' && r.w > tw && words.length > 1){ // căn đều: đặt từng từ, giãn khoảng cách
+          const wds = words.map(w => font.widthOfTextAtSize(w, r.size)), gap = (r.w - wds.reduce((a, b) => a + b, 0)) / (words.length - 1);
+          let xx = r.x; words.forEach((w, i) => { page.drawText(w, { x: xx, y: r.y, size: r.size, font, color: col(r.color) }); xx += wds[i] + gap; });
+          adv = r.w;
+        } else page.drawText(text, { x: r.x + alignDx(r, tw), y: r.y, size: r.size, font, color: col(r.color) });
+        if (r.underline){
+          const x0 = r.x + (r.align === 'justify' ? 0 : alignDx(r, tw)), uy = r.y - r.size * 0.11;
+          page.drawLine({ start: { x: x0, y: uy }, end: { x: x0 + adv, y: uy }, thickness: Math.max(0.5, r.size * 0.055), color: col(r.color) });
+        }
+      }
+    }
+    // Hình vẽ: nét vector, đặt theo trang đang hiển thị (tự tính chiều xoay)
+    if (shapes.length){
+      setBusy(0.86, 'Đang vẽ hình…');
+      const { degrees, LineCapStyle } = window.PDFLib, L = window.PDFLib;
+      for (const s of shapes){
+        const P = s.P, page = pages[P.n - 1], v1 = P.page.getViewport({ scale: 1, rotation: P.rot });
+        const o = v1.convertToPdfPoint(0, 0), u = v1.convertToPdfPoint(1, 0);
+        const base = { x: o[0], y: o[1], rotate: degrees(Math.atan2(u[1] - o[1], u[0] - o[0]) * 180 / Math.PI) };
+        const g = shapeGeom(s), da = dashArr(s), round = s.type === 'scribble' || s.type === 'freeform';
+        if (round && L.setLineJoin && L.LineJoinStyle) page.pushOperators(L.pushGraphicsState(), L.setLineJoin(L.LineJoinStyle.Round));
+        page.drawSvgPath(g.d, { ...base, borderColor: col(s.stroke), borderWidth: s.sw, borderLineCap: LineCapStyle.Round,
+          ...(CLOSED.has(s.type) && s.fill ? { color: col(s.fill) } : {}), ...(da.length ? { borderDashArray: da } : {}) });
+        if (round && L.setLineJoin && L.LineJoinStyle) page.pushOperators(L.popGraphicsState());
+        for (const h of g.heads){ const hd = headD(...h, headLen(s)); if (hd) page.drawSvgPath(hd, { ...base, color: col(s.stroke) }); }
+      }
     }
     // Xoay trang theo các nút ↺ ↻ (chỉ đổi chiều hiển thị, không làm giảm chất lượng)
     for (const P of rotated) pages[P.n - 1].setRotation(window.PDFLib.degrees(P.rot));
@@ -2755,10 +3057,10 @@ async function edSave(){
       if (bad.length){ bad.forEach(P => edUnstrip(stripped.get(P))); out = await doc.save({ useObjectStreams: true }); }
       ED.lastStrip = { pages: stripped.size, fallback: bad.map(P => P.n) };
     }
-    if ($('#edFlat').checked){ setBusy(0.95, 'Đang chuyển trang đã sửa thành ảnh…'); out = await edFlatten(out, [...new Set(changes.map(r => r.P.n - 1))].sort((a, b) => a - b)); }
+    if ($('#edFlat').checked){ setBusy(0.95, 'Đang chuyển trang đã sửa thành ảnh…'); out = await edFlatten(out, [...new Set([...changes, ...shapes].map(r => r.P.n - 1))].sort((a, b) => a - b)); }
     const blob = new Blob([out], { type: 'application/pdf' }), name = ED.name.replace(/\.pdf$/i, '') + '_da_sua.pdf';
     saveBlob(blob, name); hideBusy();
-    toast(`✔ Đã lưu "${name}" · ${[changes.length ? changes.length + ' chỗ sửa' : '', rotated.length ? rotated.length + ' trang xoay' : ''].filter(Boolean).join(' · ')} · ${fmtSize(blob.size)}`, 'ok');
+    toast(`✔ Đã lưu "${name}" · ${[changes.length ? changes.length + ' chỗ sửa' : '', shapes.length ? shapes.length + ' hình vẽ' : '', rotated.length ? rotated.length + ' trang xoay' : ''].filter(Boolean).join(' · ')} · ${fmtSize(blob.size)}`, 'ok');
     if (ED.lastStrip && ED.lastStrip.fallback.length && !$('#edFlat').checked)
       toast(`Trang ${ED.lastStrip.fallback.join(', ')}: chữ cũ chỉ được che (vẫn còn ẩn bên dưới). Nếu cần xóa hẳn, tích ô "Chuyển các trang đã sửa thành ảnh" rồi lưu lại.`, '', { label: 'OK', fn(){} });
     const subs = [...report].filter(([, v]) => !v.ok);
@@ -2804,6 +3106,7 @@ $('#edFontMore').addEventListener('click', async () => {
     const r = box(e.target.closest('.tbox')); if (!r) return;
     if (ED.sel !== r) edSelect(r);
     r.text = r.el.textContent.replace(/[\r\n]+/g, ' '); edCount();
+    if (r.align && r.align !== 'left') edPlace(r);
   });
   wrap.addEventListener('keydown', e => {
     if (!e.target.closest('.tbox')) return;
@@ -2813,18 +3116,141 @@ $('#edFontMore').addEventListener('click', async () => {
   wrap.addEventListener('mousedown', e => {
     const layer = e.target.classList.contains('ed-layer') ? e.target : null; if (!layer) return;
     const P = ED.pages.find(p => p.layer === layer); if (!P) return;
-    if (ED.adding){ e.preventDefault(); edAddAt(P, e); } else edSelect(null);
+    if (ED.adding){ e.preventDefault(); edAddAt(P, e); } else { edSelect(null); edShapeSelect(null); }
   });
+  /* ---- Vẽ hình: kéo để vẽ, bấm để chọn, kéo để di chuyển, kéo chấm tròn để đổi cỡ ---- */
+  wrap.addEventListener('pointerdown', e => {
+    const svg = e.target.closest && e.target.closest('.ed-svg'); if (!svg || e.button !== 0) return;
+    const P = ED.pages.find(p => p.svg === svg); if (!P) return;
+    const pt = edSvgPt(P, e);
+    if (ED.drawTool){
+      const t = ED.drawTool, st = ED.shapeStyle;
+      const s = edShapeAdd(P, { type: t, x1: pt[0], y1: pt[1], x2: pt[0], y2: pt[1], stroke: st.stroke, sw: st.sw, dash: st.dash,
+        fill: CLOSED.has(t) ? st.fill : null, pts: SHAPE[t].kind === 'pts' ? [pt] : null });
+      if (!s.pts) delete s.pts;
+      ED.drag = { mode: 'new', s, P, start: pt };
+    } else {
+      const hd = e.target.closest('.hdl'), g = e.target.closest('g.shp');
+      if (hd && ED.shapeSel) ED.drag = { mode: 'h', s: ED.shapeSel, P, i: +hd.dataset.h, o: edShapeSnap(ED.shapeSel), start: pt };
+      else if (g){ const s = ED.shapes.get(+g.dataset.sid); edShapeSelect(s); ED.drag = { mode: 'move', s, P, o: edShapeSnap(s), start: pt }; }
+      else return;
+    }
+    if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
+    e.preventDefault(); e.stopPropagation();
+  });
+  window.addEventListener('pointermove', e => {
+    const d = ED.drag; if (!d) return;
+    const s = d.s, kind = SHAPE[s.type].kind; let pt = edSvgPt(d.P, e);
+    if (d.mode === 'new'){
+      if (s.pts){ const l = s.pts[s.pts.length - 1]; if (Math.hypot(pt[0] - l[0], pt[1] - l[1]) > 0.8) s.pts.push(pt); }
+      else { if (e.shiftKey) pt = edConstrain(kind, s.x1, s.y1, ...pt); s.x2 = pt[0]; s.y2 = pt[1]; }
+    } else if (d.mode === 'move'){
+      const dx = pt[0] - d.start[0], dy = pt[1] - d.start[1], o = d.o;
+      Object.assign(s, { x1: o.x1 + dx, y1: o.y1 + dy, x2: o.x2 + dx, y2: o.y2 + dy });
+      if (o.pts) s.pts = o.pts.map(p => [p[0] + dx, p[1] + dy]);
+    } else {
+      const o = d.o;
+      if (kind === 'line'){
+        if (d.i === 0){ if (e.shiftKey) pt = edConstrain('line', o.x2, o.y2, ...pt); s.x1 = pt[0]; s.y1 = pt[1]; }
+        else { if (e.shiftKey) pt = edConstrain('line', o.x1, o.y1, ...pt); s.x2 = pt[0]; s.y2 = pt[1]; }
+      } else {
+        const ob = shapeBox(o); let { L, T, R, B } = ob;
+        if ([0, 6, 7].includes(d.i)) L = pt[0]; if ([2, 3, 4].includes(d.i)) R = pt[0];
+        if ([0, 1, 2].includes(d.i)) T = pt[1]; if ([4, 5, 6].includes(d.i)) B = pt[1];
+        if (o.pts){
+          const sx = (R - L) / ((ob.R - ob.L) || 1), sy = (B - T) / ((ob.B - ob.T) || 1);
+          s.pts = o.pts.map(p => [L + (p[0] - ob.L) * sx, T + (p[1] - ob.T) * sy]);
+        } else Object.assign(s, { x1: L, y1: T, x2: R, y2: B });
+      }
+    }
+    d.moved = true; edShapeRender(s); if (d.mode !== 'new') edShapeSelUI();
+  });
+  window.addEventListener('pointerup', () => {
+    const d = ED.drag; if (!d) return; ED.drag = null;
+    const s = d.s;
+    if (d.mode === 'new'){
+      if (s.pts){ if (s.pts.length < 2){ edShapeDelete(s); return; } }
+      else if (Math.hypot(s.x2 - s.x1, s.y2 - s.y1) < 3){ // chỉ bấm, không kéo → hình cỡ mặc định
+        if (SHAPE[s.type].kind === 'line'){ s.x2 = s.x1 + 90; s.y2 = s.y1; } else { s.x2 = s.x1 + 90; s.y2 = s.y1 + (s.type === 'ellipse' || s.type === 'star' ? 90 : 60); }
+        edShapeRender(s);
+      }
+      edSetDrawTool(null); edShapeSelect(s);
+    }
+    edCount();
+  });
+  /* ---- Thanh định dạng hình ---- */
+  const shUpd = fn => () => { const s = ED.shapeSel; if (!s) return; fn(s, ED.shapeStyle); edShapeRender(s); edShapeSelUI(); };
+  $('#shStroke').addEventListener('input', shUpd((s, st) => s.stroke = st.stroke = $('#shStroke').value));
+  $('#shWidth').addEventListener('input', shUpd((s, st) => { const v = parseFloat($('#shWidth').value); if (v >= 0.25 && v <= 30) s.sw = st.sw = v; }));
+  $('#shDash').addEventListener('change', shUpd((s, st) => s.dash = st.dash = $('#shDash').value));
+  $('#shFillOn').addEventListener('change', shUpd((s, st) => { s.fill = $('#shFillOn').checked ? $('#shFill').value : null; st.fill = s.fill; }));
+  $('#shFill').addEventListener('input', shUpd((s, st) => { st.fillColor = $('#shFill').value; if (!$('#shFillOn').disabled){ $('#shFillOn').checked = true; s.fill = st.fill = st.fillColor; } }));
+  $('#shDel').addEventListener('click', () => edShapeDelete(ED.shapeSel));
+  $('#shDup').addEventListener('click', () => edShapeDup());
+  edShapePalette();
+  // Thanh công cụ cao/thấp đi khi chọn chữ/hình → giữ trang đứng yên dưới con trỏ (không bị nhảy khi đang kéo)
+  if ('ResizeObserver' in window){
+    let lastH = $('#edBar').offsetHeight;
+    new ResizeObserver(() => {
+      const h = $('#edBar').offsetHeight, d = h - lastH; lastH = h;
+      if (d && ED.pdf) $('#edScroll').scrollTop += d;
+    }).observe($('#edBar'));
+  }
+  $('#edDrawBtn').addEventListener('click', e => {
+    e.stopPropagation();
+    if (!ED.pdf){ toast('Hãy mở file PDF trước', 'err'); return; }
+    if (ED.drawTool){ edSetDrawTool(null); return; }
+    const pal = $('#edShapes'); pal.classList.toggle('hidden');
+    if (!pal.classList.contains('hidden')){ // đặt bảng hình ngay dưới nút, không tràn ra ngoài cửa sổ
+      const b = $('#edDrawBtn').getBoundingClientRect(), w = pal.offsetWidth;
+      pal.style.left = clamp(b.right - w, 8, innerWidth - w - 8) + 'px'; pal.style.top = (b.bottom + 6) + 'px';
+    }
+  });
+  $('#edShapes').addEventListener('click', e => {
+    const b = e.target.closest('button[data-t]'); if (!b) return;
+    $('#edShapes').classList.add('hidden'); edSetDrawTool(b.dataset.t);
+  });
+  document.addEventListener('mousedown', e => { if (!e.target.closest('.ed-drawwrap')) $('#edShapes').classList.add('hidden'); });
+}
+function edShapeDup(){
+  const s = ED.shapeSel; if (!s) return;
+  const c = edShapeAdd(s.P, { type: s.type, x1: s.x1 + 12, y1: s.y1 + 12, x2: s.x2 + 12, y2: s.y2 + 12, stroke: s.stroke, sw: s.sw, dash: s.dash, fill: s.fill,
+    ...(s.pts ? { pts: s.pts.map(p => [p[0] + 12, p[1] + 12]) } : {}) });
+  edShapeSelect(c); edCount();
+}
+function edShapeKey(e){
+  if (e.key === 'Escape'){ if (ED.drawTool) edSetDrawTool(null); else { edSelect(null); edShapeSelect(null); } return; }
+  const s = ED.shapeSel; if (!s) return;
+  if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); edShapeDelete(s); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd'){ e.preventDefault(); edShapeDup(); }
+  else if (e.key.startsWith('Arrow')){
+    e.preventDefault(); const st = e.shiftKey ? 10 : 1, dx = e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0, dy = e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0;
+    s.x1 += dx; s.x2 += dx; s.y1 += dy; s.y2 += dy; if (s.pts) s.pts = s.pts.map(p => [p[0] + dx, p[1] + dy]);
+    edShapeRender(s); edShapeSelUI();
+  }
+}
+{
   const upd = fn => () => { const r = ED.sel; if (!r) return; fn(r); edPaint(r, true); ED.last = { fam: r.fam, size: r.size, bold: r.bold, italic: r.italic, color: r.color }; edCount(); };
   $('#edFont').addEventListener('change', upd(r => r.fam = $('#edFont').value));
   $('#edSize').addEventListener('input', upd(r => { const v = parseFloat($('#edSize').value); if (v >= 4 && v <= 200) r.size = v; }));
   $('#edColor').addEventListener('input', upd(r => r.color = $('#edColor').value));
   $('#edB').addEventListener('click', upd(r => { r.bold = !r.bold; $('#edB').classList.toggle('on', r.bold); }));
   $('#edI').addEventListener('click', upd(r => { r.italic = !r.italic; $('#edI').classList.toggle('on', r.italic); }));
+  $('#edU').addEventListener('click', upd(r => { r.underline = !r.underline; $('#edU').classList.toggle('on', r.underline); }));
+  $$('#edAlign button').forEach(b => b.addEventListener('click', upd(r => {
+    r.align = b.dataset.a; $$('#edAlign button').forEach(x => x.classList.toggle('on', x === b));
+  })));
+  $('#edCase').addEventListener('change', upd(r => {
+    const m = $('#edCase').value; $('#edCase').value = ''; if (!m) return;
+    r.text = changeCase(r.text, m); r.el.textContent = r.text;
+  }));
+  // giữ chữ đang chọn khi bấm nút (không làm mất focus ô chữ)
+  ['#edB', '#edI', '#edU'].forEach(s => $(s).addEventListener('mousedown', e => e.preventDefault()));
+  $$('#edAlign button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));
   $('#edRevert').addEventListener('click', () => {
     const r = ED.sel; if (!r) return;
     if (r.isNew){ r.text = ''; edSelect(null); return; }
-    Object.assign(r, { text: r.orig, fam: r.o.fam, bold: r.o.bold, italic: r.o.italic, size: r.o.size, color: r.o.color });
+    Object.assign(r, { text: r.orig, fam: r.o.fam, bold: r.o.bold, italic: r.o.italic, size: r.o.size, color: r.o.color, align: r.o.align || 'left', underline: !!r.o.underline });
     r.el.textContent = r.orig; edSelect(r);
   });
   $('#edDel').addEventListener('click', () => {
