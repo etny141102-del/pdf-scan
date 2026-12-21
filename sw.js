@@ -1,6 +1,6 @@
 /* Service worker: cho phép cài ứng dụng và dùng khi mất mạng.
    Khi sửa index.html, tăng VERSION để máy người dùng nhận bản mới. */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = 'pdfscan-' + VERSION;
 const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 const LIBS = [
@@ -43,7 +43,7 @@ self.addEventListener('fetch', e => {
     e.respondWith((async () => {
       const c = await caches.open(CACHE);
       try {
-        const res = await fetch(req);
+        const res = await fetch(req, { cache: 'no-cache' }); // luôn hỏi máy chủ bản mới nhất
         if (res.ok) c.put(req, res.clone());
         return res;
       } catch (err) {

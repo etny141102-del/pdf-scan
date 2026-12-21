@@ -2018,7 +2018,9 @@ function edBuildRuns(tc, P){
   };
   const items = [];
   for (const it of tc.items){
-    if (!it.str) continue;
+    // Bỏ các mẩu chỉ có khoảng trắng: pdf.js tự chèn "dấu cách giả" phủ kín khoảng cách giữa các ô bảng,
+    // nếu giữ lại thì các ô cùng hàng bị gộp thành 1. Dấu cách thật sẽ được thêm lại theo khoảng cách bên dưới.
+    if (!it.str || !it.str.trim()) continue;
     const t = it.transform;
     if (Math.abs(t[1]) > 1e-3 || Math.abs(t[2]) > 1e-3 || t[0] <= 0 || t[3] <= 0) continue; // chỉ hỗ trợ chữ nằm ngang
     items.push({ s: it.str, x: t[4], y: t[5], w: it.width, size: t[3], hs: t[0] / t[3], fn: it.fontName, key: infoOf(it.fontName).key });
