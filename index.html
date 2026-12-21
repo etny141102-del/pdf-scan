@@ -2139,45 +2139,46 @@ function edSizePage(P){
   P.el.style.width = P.vp.width + 'px'; P.el.style.height = P.vp.height + 'px';
   for (const sv of [P.svg, P.hlsvg]) if (sv) sv.setAttribute('viewBox', `0 0 ${fx(v1.width)} ${fx(v1.height)}`);
 }
-/* Xoay trang (±90°): vẽ lại trang theo chiều mới; khi lưu chỉ đổi chiều hiển thị nên không giảm chất lượng */
-async function edRotate(list, d){
-  const lost = list.filter(P => [...ED.runs.values()].some(r => r.P === P && runChanged(r)) || P.ocr);
-  if (lost.length && !confirm(`Xoay trang sẽ bỏ các chỗ đã sửa / kết quả nhận dạng chữ trên ${lost.length > 1 ? lost.length + ' trang' : 'trang ' + lost[0].n}. Nên xoay trước rồi mới sửa. Tiếp tục?`)) return;
+/* Xoay trang (±90°) — giữ nguyên chữ đã sửa, chữ thêm, kết quả nhận dạng và hình vẽ (sửa trước hay sau khi xoay đều được) */
+async function edRotate(list, d, silent){
+  if (!silent) edFlush();
   if (ED.sel && list.includes(ED.sel.P)) edSelect(null);
-  for (const P of list){
-    for (const r of [...ED.runs.values()]) if (r.P === P){ r.el && r.el.remove(); ED.runs.delete(r.id); }
-    // hình đã vẽ xoay theo trang
-    const W0 = P.vp.width / P.vp.scale, H0 = P.vp.height / P.vp.scale;
-    const tf = d > 0 ? (x, y) => [H0 - y, x] : (x, y) => [y, W0 - x];
-    P.rot = (P.rot + d + 360) % 360;
-    edSizePage(P);
-    for (const s of ED.shapes.values()) if (s.P === P){
-      [s.x1, s.y1] = tf(s.x1, s.y1); [s.x2, s.y2] = tf(s.x2, s.y2); if (s.pts) s.pts = s.pts.map(p => tf(p[0], p[1]));
-      edShapeRender(s);
-    }
-    if (ED.shapeSel && ED.shapeSel.P === P) edShapeSelUI();
-    if (P.canvas){ P.canvas.remove(); P.canvas = null; }
-    const ob = P.el.querySelector('.ed-ocr-btn'); if (ob) ob.remove();
-    P.ocr = null; P.scan = false; P.renderP = null;
-  }
-  const n = ED.pages.filter(p => p.scan).length;
-  $('#edScanN').textContent = n; $('#edScanBox').classList.toggle('hidden', !n);
-  for (const P of list) await edRenderPage(P);
+  for (const P of list) edRotateApply(P, d);
+  await Promise.all(list.map(P => edRenderPage(P)));
   edCount();
-  edHistReset('Xoay trang'); // trang vẽ lại từ đầu → bắt đầu lịch sử mới (xoay ngược lại bằng ↺ ↻)
+  if (!silent) edCommit(d > 0 ? 'Xoay phải' : 'Xoay trái');
+}
+/* Đổi chiều 1 trang 90°: cỡ trang, ô chữ (xoay theo), hình vẽ; ảnh trang được vẽ lại sau */
+function edRotateApply(P, d){
+  const W0 = P.vp.width / P.vp.scale, H0 = P.vp.height / P.vp.scale;
+  const tf = d > 0 ? (x, y) => [H0 - y, x] : (x, y) => [y, W0 - x];
+  P.rot = (P.rot + d + 360) % 360;
+  edSizePage(P);
+  for (const s of ED.shapes.values()) if (s.P === P){
+    [s.x1, s.y1] = tf(s.x1, s.y1); [s.x2, s.y2] = tf(s.x2, s.y2); if (s.pts) s.pts = s.pts.map(p => tf(p[0], p[1]));
+    edShapeRender(s);
+  }
+  if (ED.shapeSel && ED.shapeSel.P === P) edShapeSelUI();
+  for (const r of ED.runs.values()) if (r.P === P && r.el) edPlace(r);
+  P.renderP = null; // ảnh trang cũ giữ tạm tới khi ảnh mới vẽ xong
+  if (P.canvas) P.canvas.style.visibility = 'hidden';
 }
 function edRenderPage(P){
   if (!P.renderP) P.renderP = (async () => {
+    const tok = P.rtok = (P.rtok || 0) + 1;
     try {
       const dpr = Math.min(2, window.devicePixelRatio || 1), vp = P.page.getViewport({ scale: P.vp.scale * dpr, rotation: P.rot });
       const c = mk(vp.width, vp.height), x = c.getContext('2d', { willReadFrequently: true });
       x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
       await P.page.render({ canvasContext: x, viewport: vp }).promise;
-      P.el.prepend(c); P.canvas = c;
-      const tc = await P.page.getTextContent();
-      for (const r of edBuildRuns(tc, P)){ ED.runs.set(r.id, r); P.layer.appendChild(edMakeBox(r)); }
-      // Trang gần như không có chữ thật → trang scan (ảnh): cho phép nhận dạng chữ
-      if (tc.items.reduce((s, i) => s + i.str.trim().length, 0) < 15) edMarkScan(P);
+      if (tok === P.rtok){ if (P.canvas) P.canvas.remove(); P.el.prepend(c); P.canvas = c; } // bỏ ảnh của lần xoay cũ hơn
+      if (!P.built){ // lớp chữ chỉ đọc 1 lần; xoay trang không đọc lại nên không mất chỗ đã sửa
+        P.built = true;
+        const tc = await P.page.getTextContent();
+        for (const r of edBuildRuns(tc, P)){ ED.runs.set(r.id, r); P.layer.appendChild(edMakeBox(r)); }
+        // Trang gần như không có chữ thật → trang scan (ảnh): cho phép nhận dạng chữ
+        if (tc.items.reduce((s, i) => s + i.str.trim().length, 0) < 15) edMarkScan(P);
+      }
     } catch(e){ console.error(e); toast(`Lỗi hiển thị trang ${P.n}`, 'err'); }
   })();
   return P.renderP;
@@ -2233,13 +2234,29 @@ function edBuildRuns(tc, P){
       o: { fam, bold: info.bold, italic: info.italic, size: r.size, color: null } };
   });
 }
-function edRect(r){
-  const s = Math.max(r.size, r.o.size), vp = r.P.vp;
-  if (r.v){ // vị trí theo trang đang hiển thị (dùng cho trang scan / trang có cờ xoay)
+/* "Khung" của 1 đoạn chữ = chiều xoay trang mà chữ đó nằm ngang.
+   Chữ lấy từ file: khung 0 (toạ độ PDF). Chữ nhận dạng (OCR)/chữ thêm trên trang đang xoay: khung = chiều xoay lúc tạo.
+   Xoay trang chỉ xoay ô chữ trên màn hình → chữ đã sửa và kết quả nhận dạng luôn được giữ nguyên. */
+function edFrame(r){ return r.v ? (r.vr ?? r.P.rot) : 0; }
+function edVpF(r){ const P = r.P, f = edFrame(r); return f === P.rot ? P.vp : P.page.getViewport({ scale: P.vp.scale, rotation: f }); }
+function edMapPt(r, x, y){ // điểm trong khung của chữ → điểm trên trang đang hiển thị
+  const vf = edVpF(r); if (vf === r.P.vp) return [x, y];
+  const p = vf.convertToPdfPoint(x, y); return r.P.vp.convertToViewportPoint(p[0], p[1]);
+}
+/* Khung chữ (px) theo khung riêng của chữ */
+function edRectF(r){
+  const s = Math.max(r.size, r.o.size), vp = edVpF(r);
+  if (r.v){ // vị trí theo trang lúc tạo (trang scan / trang có cờ xoay)
     const k = vp.scale;
     return { l: r.v.x * k, t: (r.v.base - r.asc * s) * k, w: r.w * k, h: (r.asc - r.desc) * s * k };
   }
   const a = vp.convertToViewportPoint(r.x, r.y + r.asc * s), b = vp.convertToViewportPoint(r.x + r.w, r.y + r.desc * s);
+  return { l: Math.min(a[0], b[0]), t: Math.min(a[1], b[1]), w: Math.abs(b[0] - a[0]), h: Math.abs(b[1] - a[1]) };
+}
+/* Khung chữ (px) trên trang đang hiển thị (hình chữ nhật ngang/dọc bao quanh) */
+function edRect(r){
+  const q = edRectF(r); if (edFrame(r) === r.P.rot) return q;
+  const a = edMapPt(r, q.l, q.t), b = edMapPt(r, q.l + q.w, q.t + q.h);
   return { l: Math.min(a[0], b[0]), t: Math.min(a[1], b[1]), w: Math.abs(b[0] - a[0]), h: Math.abs(b[1] - a[1]) };
 }
 function edMakeBox(r){
@@ -2249,7 +2266,7 @@ function edMakeBox(r){
   return el;
 }
 function edPlace(r){
-  const q = edRect(r), el = r.el, s = r.P.vp.scale, a = r.align || 'left';
+  const q = edRectF(r), el = r.el, s = r.P.vp.scale, a = r.align || 'left';
   let left = q.l, width = '', minW = Math.max(q.w, 8);
   if (a === 'justify' && q.w > 8){ width = q.w + 'px'; }
   else if (a !== 'left'){
@@ -2262,6 +2279,10 @@ function edPlace(r){
   Object.assign(el.style, { left: left + 'px', top: q.t + 'px', minWidth: minW + 'px', width, height: q.h + 'px', lineHeight: q.h + 'px',
     fontSize: r.size * s + 'px', fontFamily: famCss(r.fam), fontWeight: r.bold ? 700 : 400, fontStyle: r.italic ? 'italic' : 'normal',
     textDecoration: r.underline ? 'underline' : 'none', textAlign: a, textAlignLast: a === 'justify' ? 'justify' : 'auto' });
+  // trang đã xoay so với khung của chữ → đặt góc trên-trái đúng chỗ rồi xoay ô chữ theo trang
+  const d = (r.P.rot - edFrame(r) + 360) % 360;
+  if (d){ const p = edMapPt(r, left, q.t); Object.assign(el.style, { left: p[0] + 'px', top: p[1] + 'px', transform: `rotate(${d}deg)`, transformOrigin: '0 0' }); }
+  else el.style.transform = '';
 }
 /* Lấy màu nền quanh chữ và màu chữ từ ảnh trang đã vẽ */
 function edSample(r){
@@ -2351,7 +2372,8 @@ function edSnap(){
   for (const r of ED.runs.values()) if (r.isNew ? r.text.trim() : runChanged(r))
     runs.push([r, { text: r.text, fam: r.fam, size: r.size, bold: r.bold, italic: r.italic, color: r.color, align: r.align || 'left', underline: !!r.underline }]);
   const shapes = [...ED.shapes.values()].map(s => [s, { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, pts: s.pts ? s.pts.map(p => [...p]) : null, stroke: s.stroke, sw: s.sw, dash: s.dash, fill: s.fill }]);
-  return { runs, shapes, key: JSON.stringify([runs.map(([r, p]) => [r.id, p]), shapes.map(([s, p]) => [s.id, p])]) };
+  const rots = ED.pages.map(P => P.rot);
+  return { runs, shapes, rots, key: JSON.stringify([runs.map(([r, p]) => [r.id, p]), shapes.map(([s, p]) => [s.id, p]), rots]) };
 }
 function edHistReset(label = 'Mở file'){
   const H = ED.hist; clearTimeout(H.timer); H.pending = null;
@@ -2373,6 +2395,12 @@ function edCommitSoon(label, ms = 700){
 function edFlush(){ const H = ED.hist; if (H.pending) edCommit(H.pending); }
 function edRestore(snap){
   edSelect(null); edShapeSelect(null);
+  // chiều xoay trang trước (hình vẽ được xoay theo), sau đó mới đặt lại chữ và hình
+  (snap.rots || []).forEach((rot, i) => {
+    const P = ED.pages[i]; if (!P || P.rot === rot) return;
+    while (P.rot !== rot) edRotateApply(P, 90);
+    edRenderPage(P);
+  });
   const want = new Map(snap.runs);
   for (const r of [...ED.runs.values()]){
     if (want.has(r)) continue;
@@ -2446,7 +2474,7 @@ function edAddAt(P, ev){
   const r = { id: ++ED.uid, P, isNew: true, x: px, y: py - st.size * 0.8, w: 0, size: st.size, hs: 1, asc: 0.9, desc: -0.22, ps: '',
     cls: (ED.fonts.get(st.fam) || {}).cls || 'serif', orig: '', text: '', fam: st.fam, bold: st.bold, italic: st.italic,
     color: st.color, bg: null, sampled: true, o: { fam: st.fam, bold: st.bold, italic: st.italic, size: st.size, color: st.color } };
-  if (P.rot % 360) r.v = { x: (ev.clientX - b.left) / P.vp.scale, base: (ev.clientY - b.top) / P.vp.scale + st.size * 0.8 };
+  if (P.rot % 360){ r.v = { x: (ev.clientX - b.left) / P.vp.scale, base: (ev.clientY - b.top) / P.vp.scale + st.size * 0.8 }; r.vr = P.rot; }
   ED.runs.set(r.id, r); P.layer.appendChild(edMakeBox(r)); edSetAdding(false);
   setTimeout(() => r.el.focus(), 0);
 }
@@ -2845,7 +2873,7 @@ async function edOcrPages(list){
       // bỏ các ô chữ cũ của trang (lớp chữ ẩn hoặc lần nhận dạng trước)
       for (const r of [...ED.runs.values()]) if (r.P === P){ r.el && r.el.remove(); ED.runs.delete(r.id); }
       if (ED.sel && ED.sel.P === P) edSelect(null);
-      P.ocr = { canvas: c, S, vp };
+      P.ocr = { canvas: c, S, vp, rot: P.rot };
       setBusy(base + part * 0.98, `Trang ${P.n}: đang dò font chữ…`); await sleep(0);
       const runs = edOcrRuns(data, P);
       runs.forEach(r => { ED.runs.set(r.id, r); P.layer.appendChild(edMakeBox(r)); });
@@ -2926,7 +2954,7 @@ function edScanRun(P, sc, text, fit){
     {
       const [px, py] = vp.convertToPdfPoint(x0, base), size = fit.px / S;
       const asc = clamp((base - y0) / S / size, 0.5, 1.6), desc = Math.min(-0.08, -(y1 - base) / S / size);
-      return { id: ++ED.uid, P, scan: sc, v: { x: x0 / S, base: base / S }, x: px, y: py, w: (x1 - x0) / S, size, hs: 1, asc, desc, ps: '', cls: ED.fonts.get(fit.fam)?.cls || 'serif',
+      return { id: ++ED.uid, P, scan: sc, v: { x: x0 / S, base: base / S }, vr: P.ocr.rot, x: px, y: py, w: (x1 - x0) / S, size, hs: 1, asc, desc, ps: '', cls: ED.fonts.get(fit.fam)?.cls || 'serif',
         orig: text, text, fam: fit.fam, bold: fit.bold, italic: false, color: null, bg: null, sampled: false,
         o: { fam: fit.fam, bold: fit.bold, italic: false, size, color: null } };
     }
@@ -3009,7 +3037,7 @@ async function edDrawTextImage(doc, page, r, text){
   const png = await doc.embedPng(await (await canvasToBlob(T.c, 'image/png')).arrayBuffer()), dx = alignDx(r, T.adv / S);
   if (r.v){
     const L = r.v.x + dx - T.left / S, Tp = r.v.base - T.asc / S;
-    edDrawUpright(page, png, r.P.page.getViewport({ scale: 1, rotation: r.P.rot }), L, Tp, L + T.w / S, Tp + T.h / S);
+    edDrawUpright(page, png, r.P.page.getViewport({ scale: 1, rotation: edFrame(r) }), L, Tp, L + T.w / S, Tp + T.h / S);
   } else page.drawImage(png, { x: r.x + dx - T.left / S, y: r.y - (T.h - T.asc) / S, width: T.w / S, height: T.h / S });
 }
 /* Ước lượng nền giấy (bỏ nét mực): lọc sáng nhất theo cửa sổ rồi làm mượt */
