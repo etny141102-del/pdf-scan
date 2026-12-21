@@ -229,6 +229,15 @@ input[type=text]:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(37,99,2
 .hist-menu .list button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#0f172a}
 .hist-menu .list button.on{background:#dbeafe}
 .hist-menu .foot{border-top:1px solid var(--line);padding:7px 12px;color:var(--muted);text-align:center;font-size:12px}
+.pen-sw{display:inline-flex;gap:4px;vertical-align:middle}
+.pen-sw button{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #cbd5e1;cursor:pointer;padding:0}
+.pen-sw button.on{box-shadow:0 0 0 2px var(--pri)}
+#penWidth .btn{min-width:34px;padding:0 6px}
+#penWidth .btn i{display:block;margin:auto;width:18px;border-radius:9px;background:currentColor}
+#penErase.on{background:var(--pri-50);border-color:var(--pri);color:var(--pri)}
+.ed-svg.erasing{cursor:cell}
+.adj-grp{font-size:11.5px;font-weight:700;color:var(--pri);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 2px;padding-top:8px;border-top:1px dashed var(--line)}
+.adj-grp:first-child{border-top:0;margin-top:6px;padding-top:0}
 .cpop{position:fixed;z-index:200;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.2);padding:10px 12px;width:252px;font-size:12.5px;user-select:none}
 .cpop h5{margin:8px 0 5px;font-size:12px;font-weight:700;color:#334155}
 .cpop h5:first-child{margin-top:0}
@@ -409,23 +418,8 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
   <aside class="pane right">
     <section class="card" id="adjCard">
       <h3>🎚 Chỉnh tay <small>trang đang chọn</small></h3>
-      <div class="field">
-        <label class="lb">Độ sáng <output id="vB">0</output></label>
-        <input type="range" id="sB" min="-100" max="100" value="0">
-      </div>
-      <div class="field">
-        <label class="lb">Độ tương phản <output id="vC">0</output></label>
-        <input type="range" id="sC" min="-100" max="100" value="0">
-      </div>
-      <div class="field">
-        <label class="lb">Độ nét <output id="vS">0</output></label>
-        <input type="range" id="sS" min="0" max="100" value="0">
-      </div>
-      <div class="field">
-        <label class="lb">Độ đậm màu dấu / mực <output id="vV">0</output></label>
-        <input type="range" id="sV" min="0" max="100" value="0">
-        <div class="sub-hint">Làm rõ màu có sẵn (dấu đỏ/xanh, mực xanh bị nhạt). Phần trắng đen, xám vẫn giữ nguyên.</div>
-      </div>
+      <button class="btn primary sm" id="btnAdjAuto" style="width:100%;margin-bottom:4px" title="Phân tích ảnh rồi tự đặt các thanh bên dưới cho rõ, nét nhất">✨ Tự động làm rõ &amp; nét</button>
+      <div id="adjFields"></div>
       <div class="row">
         <button class="btn sm" id="btnAdjReset">↺ Mặc định</button>
         <button class="btn sm" id="btnAdjAll" style="flex:2">⧉ Áp dụng cho tất cả</button>
@@ -661,6 +655,7 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
         <button class="btn" id="edRotR" title="Xoay tất cả trang sang phải 90°">↻</button>
         <button class="btn" id="edAddBtn" title="Bấm vào chỗ trống trên trang để thêm chữ mới">＋ Thêm chữ</button>
         <span class="ed-drawwrap">
+          <button class="btn" id="edPenBtn" title="Bút vẽ: viết, ký, khoanh, gạch tay trên trang (nét mượt, giữ bút để vẽ tiếp)">✒️ Bút vẽ</button>
           <button class="btn" id="edHlBtn" title="Tô sáng (highlight): kéo chuột qua chữ cần tô">🖍 Tô sáng</button>
           <button class="btn" id="edDrawBtn" title="Vẽ hình, mũi tên, đường kẻ, chọn màu tô sáng">⬠ Vẽ hình ▾</button>
           <div class="ed-shapes hidden" id="edShapes"></div>
@@ -715,6 +710,14 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
         <label>Màu <input type="color" id="edColor"></label>
         <button class="btn sm" id="edRevert" title="Trả về chữ gốc">↺ Chữ gốc</button>
         <button class="btn sm danger" id="edDel" title="Xóa đoạn chữ này">🗑 Xóa chữ</button>
+      </div>
+      <div class="ed-tools hidden" id="edPenBar">
+        <b style="font-size:13px">✒️ Bút vẽ:</b>
+        <span class="pen-sw" id="penSw"></span>
+        <label>Màu <input type="color" id="penColor"></label>
+        <span class="ed-grp" id="penWidth" title="Độ dày nét"></span>
+        <button class="btn sm" id="penErase" title="Tẩy: kéo qua nét bút để xóa">🧽 Tẩy nét</button>
+        <button class="btn sm primary" id="penDone">Xong</button>
       </div>
       <div class="ed-tools hidden" id="edShapeTools">
         <b style="font-size:13px">Hình vẽ:</b>
@@ -887,7 +890,7 @@ async function loadFile(f){
 async function makePage(c, name, corners){
   const blob = await canvasToBlob(c, 'image/jpeg', 0.92);
   const p = { id: ++uid, name, blob, w: c.width, h: c.height, rot: 0, mode: 'scan', filter: 'magic',
-    corners, _scan: null, _port: null, adj: { b: 0, c: 0, s: 0, v: 0 }, bg: 'keep', tol: 30, psize: 70, thumb: null };
+    corners, _scan: null, _port: null, adj: ADJ0(), bg: 'keep', tol: 30, psize: 70, thumb: null };
   try { bmpCache.set(p.id, await createImageBitmap(c)); } catch(e){}
   return p;
 }
@@ -1152,22 +1155,147 @@ function applyScanFilter(canvas, filter){
   ctx.putImageData(img, 0, 0);
 }
 
-/* --- Độ sáng / tương phản / độ nét --- */
-function applyAdjust(canvas, adj, baseSharp){
-  const amount = baseSharp + adj.s / 40, vivid = (adj.v || 0) / 100;
-  if (!adj.b && !adj.c && amount <= 0 && !vivid) return;
-  const W = canvas.width, H = canvas.height, ctx = g2d(canvas), img = ctx.getImageData(0, 0, W, H), d = img.data;
-  if (amount > 0){ // unsharp mask bán kính 1
-    const bl = new Uint8ClampedArray(d), t = new Uint8ClampedArray(d.length);
-    for (let y = 0; y < H; y++){ const r0 = y * W; for (let x = 0; x < W; x++){ const a = (r0 + (x ? x-1 : 0)) * 4, b = (r0 + x) * 4, c = (r0 + (x < W-1 ? x+1 : x)) * 4;
-      t[b] = (bl[a] + bl[b] + bl[c]) / 3; t[b+1] = (bl[a+1] + bl[b+1] + bl[c+1]) / 3; t[b+2] = (bl[a+2] + bl[b+2] + bl[c+2]) / 3; } }
-    for (let y = 0; y < H; y++){ const up = (y ? y-1 : 0) * W, dn = (y < H-1 ? y+1 : y) * W, r0 = y * W; for (let x = 0; x < W; x++){ const a = (up + x) * 4, b = (r0 + x) * 4, c = (dn + x) * 4;
-      for (let k = 0; k < 3; k++){ const blur = (t[a+k] + t[b+k] + t[c+k]) / 3; d[b+k] = d[b+k] + amount * (d[b+k] - blur); } } }
+/* --- Chỉnh tay: danh sách thanh trượt (nhóm, khóa, tên, min, max, gợi ý) --- */
+const ADJ = [
+  [null, 'Ánh sáng'],
+  ['b', 'Độ sáng', -100, 100],
+  ['c', 'Độ tương phản', -100, 100],
+  ['g', 'Sáng vùng tối (gamma)', -100, 100, 'Kéo phải: vùng tối/ảnh thiếu sáng sáng lên mà phần trắng không bị cháy.'],
+  [null, 'Rõ nét'],
+  ['s', 'Độ nét', 0, 100, 'Làm nét thông minh: chỉ làm sắc mép chữ, nét vẽ — không làm hạt nhiễu to ra.'],
+  ['n', 'Khử nhiễu / hạt', 0, 100, 'Làm mịn hạt li ti khi chụp thiếu sáng, giữ nguyên mép chữ.'],
+  ['k', 'Làm đậm chữ', 0, 100, 'Chữ mờ, nét mảnh → đen và dày hơn, dễ đọc khi in.'],
+  [null, 'Nền & màu'],
+  ['w', 'Làm trắng nền giấy', 0, 100, 'Xóa bóng tay/điện thoại, vệt tối, nền ngả vàng/xám → giấy trắng đều.'],
+  ['wb', 'Khử ám màu', 0, 100, 'Ảnh bị vàng (đèn sợi đốt) hoặc xanh → trả về màu trung tính.'],
+  ['sat', 'Độ bão hòa màu', -100, 100, 'Kéo trái hết để thành ảnh xám.'],
+  ['v', 'Độ đậm màu dấu / mực', 0, 100, 'Làm rõ màu có sẵn (dấu đỏ/xanh, mực xanh bị nhạt). Phần trắng đen, xám vẫn giữ nguyên.']
+];
+function ADJ0(){ const o = {}; ADJ.forEach(([k]) => { if (k) o[k] = 0; }); return o; }
+
+/* Làm mờ hộp tách 2 chiều (nhanh với ảnh lớn), trả về ảnh RGBA mới */
+function boxBlur(src, W, H, r){
+  const n = 2 * r + 1, tmp = new Float32Array(W * H * 3), out = new Uint8ClampedArray(src.length);
+  for (let y = 0; y < H; y++){
+    const row = y * W;
+    for (let c = 0; c < 3; c++){
+      let s = 0;
+      for (let k = -r; k <= r; k++) s += src[(row + clamp(k, 0, W - 1)) * 4 + c];
+      for (let x = 0; x < W; x++){
+        tmp[(row + x) * 3 + c] = s / n;
+        s += src[(row + Math.min(x + r + 1, W - 1)) * 4 + c] - src[(row + Math.max(x - r, 0)) * 4 + c];
+      }
+    }
   }
-  if (adj.b || adj.c){
-    const C = adj.c * 1.5, f = (259 * (C + 255)) / (255 * (259 - C)), lut = new Uint8ClampedArray(256);
-    for (let v = 0; v < 256; v++) lut[v] = f * (v - 128) + 128 + adj.b * 1.2;
-    for (let i = 0; i < d.length; i += 4){ d[i] = lut[d[i]]; d[i+1] = lut[d[i+1]]; d[i+2] = lut[d[i+2]]; }
+  for (let x = 0; x < W; x++){
+    for (let c = 0; c < 3; c++){
+      let s = 0;
+      for (let k = -r; k <= r; k++) s += tmp[(clamp(k, 0, H - 1) * W + x) * 3 + c];
+      for (let y = 0; y < H; y++){
+        out[(y * W + x) * 4 + c] = s / n;
+        s += tmp[(Math.min(y + r + 1, H - 1) * W + x) * 3 + c] - tmp[(Math.max(y - r, 0) * W + x) * 3 + c];
+      }
+    }
+  }
+  for (let i = 3; i < out.length; i += 4) out[i] = 255;
+  return out;
+}
+/* Lọc nhỏ nhất 3×3 (mực tối lan ra 1 điểm ảnh → nét chữ dày hơn) */
+function minFilter3(src, W, H){
+  const t = new Uint8ClampedArray(src.length), out = new Uint8ClampedArray(src.length);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){
+    const i = (y * W + x) * 4, a = (y * W + Math.max(x - 1, 0)) * 4, b = (y * W + Math.min(x + 1, W - 1)) * 4;
+    for (let c = 0; c < 3; c++) t[i + c] = Math.min(src[a + c], src[i + c], src[b + c]);
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){
+    const i = (y * W + x) * 4, a = (Math.max(y - 1, 0) * W + x) * 4, b = (Math.min(y + 1, H - 1) * W + x) * 4;
+    for (let c = 0; c < 3; c++) out[i + c] = Math.min(t[a + c], t[i + c], t[b + c]);
+    out[i + 3] = 255;
+  }
+  return out;
+}
+
+/* --- Chỉnh tay: khử nhiễu → khử ám màu → trắng nền → sáng/tương phản/gamma → đậm chữ → làm nét → màu --- */
+function applyAdjust(canvas, adj, baseSharp){
+  const A = k => adj[k] || 0;
+  const amount = baseSharp + A('s') / 40, vivid = A('v') / 100;
+  if (!A('b') && !A('c') && !A('g') && !A('n') && !A('k') && !A('w') && !A('wb') && !A('sat') && amount <= 0 && !vivid) return;
+  const W = canvas.width, H = canvas.height, ctx = g2d(canvas), img = ctx.getImageData(0, 0, W, H), d = img.data, N = d.length;
+  const lum = i => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+
+  // 1) Khử nhiễu giữ mép: trộn với bản làm mờ, chỉ ở nơi khác biệt nhỏ (hạt), không ở mép chữ
+  if (A('n')){
+    const a = A('n') / 100, bl = boxBlur(d, W, H, a > 0.55 ? 2 : 1), sg = 6 + a * 24, k2 = 1 / (2 * sg * sg);
+    for (let i = 0; i < N; i += 4){
+      const df = (Math.abs(d[i] - bl[i]) + Math.abs(d[i + 1] - bl[i + 1]) + Math.abs(d[i + 2] - bl[i + 2])) / 3;
+      const w = Math.min(1, a * 1.15) * Math.exp(-df * df * k2);
+      d[i] += (bl[i] - d[i]) * w; d[i + 1] += (bl[i + 1] - d[i + 1]) * w; d[i + 2] += (bl[i + 2] - d[i + 2]) * w;
+    }
+  }
+  // 2) Khử ám màu: lấy màu giấy (vùng sáng nhất) làm chuẩn trắng
+  if (A('wb')){
+    const a = A('wb') / 100, hist = new Uint32Array(256);
+    for (let i = 0; i < N; i += 16) hist[lum(i) | 0]++;
+    let tot = 0; for (const h of hist) tot += h;
+    let acc = 0, th = 255; for (let v = 255; v >= 0; v--){ acc += hist[v]; if (acc >= tot * 0.1){ th = v; break; } }
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < N; i += 16) if (lum(i) >= th){ r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+    if (n){
+      r /= n; g /= n; b /= n; const t = (r + g + b) / 3;
+      const gr = 1 + (clamp(t / (r + 1), 0.7, 1.5) - 1) * a, gg = 1 + (clamp(t / (g + 1), 0.7, 1.5) - 1) * a, gb = 1 + (clamp(t / (b + 1), 0.7, 1.5) - 1) * a;
+      for (let i = 0; i < N; i += 4){ d[i] *= gr; d[i + 1] *= gg; d[i + 2] *= gb; }
+    }
+  }
+  // 3) Làm trắng nền giấy: chia cho nền ước lượng (khử bóng, vệt tối), đẩy giấy về trắng tinh
+  if (A('w')){
+    const a = A('w') / 100;
+    ctx.putImageData(img, 0, 0);
+    // tỉ lệ so với nền (khử bóng + ám màu giấy), rồi kéo giãn: giấy → trắng tinh, mực → đậm hơn (như máy scan)
+    const bg = estimateBg(canvas), lo = 0.3 * a, hi = 1 - 0.1 * a, inv = 1 / (hi - lo);
+    for (let i = 0; i < N; i += 4) for (let c = 0; c < 3; c++){
+      const v = d[i + c], r = (v / (bg[i + c] + 1) - lo) * inv, nv = (r < 0 ? 0 : r > 1 ? 1 : r) * 255;
+      d[i + c] = v + (nv - v) * Math.min(1, a * 1.4);
+    }
+  }
+  // 4) Sáng / tương phản / gamma (1 bảng tra)
+  if (A('b') || A('c') || A('g')){
+    const C = A('c') * 1.5, f = (259 * (C + 255)) / (255 * (259 - C)), ga = Math.pow(2, -A('g') / 100 * 1.3), lut = new Uint8ClampedArray(256);
+    for (let v = 0; v < 256; v++){
+      let x = 255 * Math.pow(v / 255, ga);
+      lut[v] = f * (x - 128) + 128 + A('b') * 1.2;
+    }
+    for (let i = 0; i < N; i += 4){ d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; }
+  }
+  // 5) Làm đậm chữ: tối thêm phần mực (giữ sắc màu), mạnh thì cho nét dày thêm 1 điểm ảnh
+  if (A('k')){
+    const a = A('k') / 100;
+    for (let i = 0; i < N; i += 4){
+      const l = lum(i); if (l >= 215) continue;
+      const t = (215 - l) / 215, m = 1 - a * 0.65 * Math.pow(t, 0.6);
+      d[i] *= m; d[i + 1] *= m; d[i + 2] *= m;
+      // mực gần như xám (bút bi đen/chì bị ám màu) → kéo về đen trung tính; mực màu (xanh, đỏ) giữ nguyên
+      const r = d[i], g = d[i + 1], b = d[i + 2], ch = Math.max(r, g, b) - Math.min(r, g, b);
+      if (ch < 60){ const l2 = 0.299 * r + 0.587 * g + 0.114 * b, q = Math.min(1, a * 1.5) * Math.min(1, t * 2) * (1 - ch / 60); d[i] = r + (l2 - r) * q; d[i + 1] = g + (l2 - g) * q; d[i + 2] = b + (l2 - b) * q; }
+    }
+    if (a > 0.35){
+      const mn = minFilter3(d, W, H), b = (a - 0.35) / 0.65 * 0.7;
+      for (let i = 0; i < N; i += 4){ d[i] += (mn[i] - d[i]) * b; d[i + 1] += (mn[i + 1] - d[i + 1]) * b; d[i + 2] += (mn[i + 2] - d[i + 2]) * b; }
+    }
+  }
+  // 6) Làm nét thông minh: unsharp mask theo độ sáng, có ngưỡng để không khuếch đại hạt nhiễu
+  if (amount > 0){
+    const r = W * H > 4e6 ? 2 : 1, bl = boxBlur(d, W, H, r), thr = 2 + A('n') / 25;
+    for (let i = 0; i < N; i += 4){
+      const df = lum(i) - (0.299 * bl[i] + 0.587 * bl[i + 1] + 0.114 * bl[i + 2]), ad = Math.abs(df);
+      if (ad <= thr) continue;
+      const add = amount * Math.sign(df) * (ad - thr);
+      d[i] += add; d[i + 1] += add; d[i + 2] += add;
+    }
+  }
+  // 7) Độ bão hòa chung
+  if (A('sat')){
+    const s = 1 + A('sat') / 100;
+    for (let i = 0; i < N; i += 4){ const l = lum(i); d[i] = l + (d[i] - l) * s; d[i + 1] = l + (d[i + 1] - l) * s; d[i + 2] = l + (d[i + 2] - l) * s; }
   }
   if (vivid){
     // Chỉ khuếch đại độ bão hòa ở điểm ảnh ĐÃ có màu (sắc độ đủ lớn) — không tạo màu cho vùng xám/đen
@@ -1180,6 +1308,42 @@ function applyAdjust(canvas, adj, baseSharp){
     }
   }
   ctx.putImageData(img, 0, 0);
+}
+
+/* --- Tự động làm rõ & nét: phân tích ảnh (chưa chỉnh tay) rồi đề xuất giá trị các thanh --- */
+async function autoAdjust(p){
+  const keep = p.adj; p.adj = ADJ0();
+  let c; try { c = await renderPage(p, 800); } finally { p.adj = keep; }
+  const W = c.width, H = c.height, d = g2d(c).getImageData(0, 0, W, H).data, hist = new Uint32Array(256);
+  const L = new Float32Array(W * H);
+  for (let i = 0, j = 0; i < d.length; i += 4, j++){ const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; L[j] = l; hist[l | 0]++; }
+  const pct = q => { let a = 0; for (let v = 0; v < 256; v++){ a += hist[v]; if (a >= W * H * q) return v; } return 255; };
+  const p1 = pct(0.01), p50 = pct(0.5), p90 = pct(0.9), p95 = pct(0.95), p99 = pct(0.99);
+  // ám màu của giấy (vùng sáng nhất)
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) if (L[j] >= p90){ r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+  const cast = n ? Math.max(r, g, b) / n - Math.min(r, g, b) / n : 0;
+  // độ nhiễu: chênh lệch với 4 điểm bên cạnh ở vùng nền phẳng
+  let nz = 0, nn = 0;
+  for (let y = 1; y < H - 1; y += 2) for (let x = 1; x < W - 1; x += 2){
+    const j = y * W + x; if (L[j] < p50) continue;
+    const e = Math.abs(L[j] - (L[j - 1] + L[j + 1] + L[j - W] + L[j + W]) / 4); if (e < 20){ nz += e; nn++; }
+  }
+  nz = nn ? nz / nn : 0;
+  // có dấu đỏ / chữ ký mực màu? (điểm ảnh có màu rõ, không phải giấy)
+  let colored = 0;
+  for (let i = 0, j = 0; i < d.length; i += 8, j += 2){ if (L[j] >= p90) continue; const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]); if (mx - mn > 45) colored++; }
+  const scan = p.mode === 'scan', proc = scan && p.filter !== 'original';
+  const o = ADJ0(); o.v = Math.max(keep.v || 0, scan && colored > W * H / 2 * 0.002 ? 45 : 0);
+  o.w = !scan ? 0 : proc ? (p95 < 242 ? clamp(Math.round((250 - p95) * 3), 15, 50) : 0) : clamp(Math.round((253 - p95) * 3.2), 0, 85);
+  // "Làm trắng nền" đã tự trung hòa màu giấy → khi bật mạnh thì khử ám màu nhẹ thôi (tránh chữ bị ngả xanh)
+  o.wb = !proc && cast > 8 && o.w < 40 ? clamp(Math.round(cast * 3), 15, 80) : 0;
+  o.c = clamp(Math.round((210 - (p99 - p1)) / 3), 0, 35);
+  o.g = p50 < 120 ? clamp(Math.round((135 - p50) / 1.4), 5, 45) : 0;
+  o.n = clamp(Math.round((nz - 1.2) * 14), 0, 60);
+  o.s = scan ? 45 : 30;
+  o.k = scan ? (p1 > 60 ? 50 : p1 > 30 ? 30 : 15) : 0;
+  return o;
 }
 
 /* --- Xóa nền đơn giản (chân dung) → nền trắng --- */
@@ -1382,10 +1546,7 @@ function syncControls(p){
   $('#cropTools').classList.toggle('hidden', state.view !== 'crop');
   $('#btnAuto').classList.toggle('hidden', p.mode !== 'scan');
   $('#portraitCard').classList.toggle('disabled-card', p.mode !== 'portrait');
-  $('#sB').value = p.adj.b; $('#vB').textContent = p.adj.b;
-  $('#sC').value = p.adj.c; $('#vC').textContent = p.adj.c;
-  $('#sS').value = p.adj.s; $('#vS').textContent = p.adj.s;
-  $('#sV').value = p.adj.v || 0; $('#vV').textContent = p.adj.v || 0;
+  ADJ.forEach(([k]) => { if (!k) return; const v = p.adj[k] || 0; $('#adj_' + k).value = v; $('#adjv_' + k).textContent = v; });
   $('#sTol').value = p.tol; $('#vTol').textContent = p.tol;
   $('#sPs').value = p.psize; $('#vPs').textContent = p.psize + '%';
   const i = idxOf(p) + 1;
@@ -1669,14 +1830,30 @@ $('#btnModeAll').addEventListener('click', () => {
 $('#resultWrap').addEventListener('click', e => { if (e.target.id === 'resultCanvas') $('#resultWrap').classList.toggle('zoom'); });
 
 // Thanh chỉnh tay
-[['#sB', 'b', '#vB'], ['#sC', 'c', '#vC'], ['#sS', 's', '#vS'], ['#sV', 'v', '#vV']].forEach(([s, key, o]) => {
-  $(s).addEventListener('input', e => { const p = cur(); if (!p) return; p.adj[key] = +e.target.value; $(o).textContent = e.target.value; pageChanged(p); });
+$('#adjFields').innerHTML = ADJ.map(([k, name, min, max, hint]) => !k ? `<div class="adj-grp">${name}</div>`
+  : `<div class="field"><label class="lb">${name} <output id="adjv_${k}">0</output></label>`
+  + `<input type="range" id="adj_${k}" min="${min}" max="${max}" value="0" title="Bấm đúp để về 0">${hint ? `<div class="sub-hint">${hint}</div>` : ''}</div>`).join('');
+ADJ.forEach(([k]) => {
+  if (!k) return; const el = $('#adj_' + k);
+  el.addEventListener('input', () => { const p = cur(); if (!p) return; p.adj[k] = +el.value; $('#adjv_' + k).textContent = el.value; pageChanged(p); });
+  el.addEventListener('dblclick', () => { el.value = 0; el.dispatchEvent(new Event('input')); });
 });
-$('#btnAdjReset').addEventListener('click', () => { const p = cur(); if (!p) return; p.adj = { b: 0, c: 0, s: 0, v: 0 }; syncControls(p); pageChanged(p, 0); });
+$('#btnAdjReset').addEventListener('click', () => { const p = cur(); if (!p) return; p.adj = ADJ0(); syncControls(p); pageChanged(p, 0); });
 $('#btnAdjAll').addEventListener('click', () => {
   const p = cur(); if (!p) return;
   state.pages.forEach(q => q.adj = { ...p.adj }); queueAllThumbs();
-  toast(`Đã áp dụng Sáng ${p.adj.b} · Tương phản ${p.adj.c} · Nét ${p.adj.s} · Đậm màu ${p.adj.v || 0} cho ${state.pages.length} trang`, 'ok');
+  const on = ADJ.filter(([k]) => k && p.adj[k]).map(([k, n]) => `${n.replace(/ \(.*\)/, '')} ${p.adj[k]}`);
+  toast(`Đã áp dụng ${on.length ? on.join(' · ') : 'mặc định'} cho ${state.pages.length} trang`, 'ok');
+});
+$('#btnAdjAuto').addEventListener('click', async () => {
+  const p = cur(); if (!p) return;
+  const b = $('#btnAdjAuto'); b.disabled = true; b.textContent = '⏳ Đang phân tích ảnh…';
+  try {
+    p.adj = await autoAdjust(p); syncControls(p); pageChanged(p, 0);
+    const on = ADJ.filter(([k]) => k && p.adj[k]).map(([k, n]) => `${n.replace(/ \(.*\)/, '')} ${p.adj[k]}`);
+    toast('✨ Đã tự chỉnh: ' + (on.join(' · ') || 'ảnh đã tốt, không cần chỉnh'), 'ok');
+  } catch(e){ console.error(e); toast('Không phân tích được ảnh', 'err'); }
+  finally { b.disabled = false; b.textContent = '✨ Tự động làm rõ & nét'; }
 });
 $('#sTol').addEventListener('input', e => { const p = cur(); if (!p) return; p.tol = +e.target.value; $('#vTol').textContent = p.tol; if (p.bg === 'white') pageChanged(p, 250); });
 $('#sPs').addEventListener('input', e => { const p = cur(); if (!p) return; p.psize = +e.target.value; $('#vPs').textContent = p.psize + '%'; pageChanged(p); });
@@ -2041,7 +2218,7 @@ $('#mgFromScan').addEventListener('click', async () => {
    bằng đúng font gốc (lấy từ font cài trên máy), thiếu thì dùng Noto.
    ========================================================= */
 const ED = { pdf: null, bytes: null, name: '', pages: [], runs: new Map(), fonts: new Map(), sel: null, adding: false, uid: 0, obs: null, last: null,
-  shapes: new Map(), shapeSel: null, drawTool: null, drag: null, hl: { color: '#fff200', pen: 12 },
+  shapes: new Map(), shapeSel: null, drawTool: null, drag: null, hl: { color: '#fff200', pen: 12 }, pen: { color: '#1f3a93', sw: 2 },
   hist: { stack: [], idx: 0, timer: null, pending: null },
   shapeStyle: { stroke: '#000000', sw: 1.5, dash: 'solid', fill: null, fillColor: '#fde68a' },
   dirty(){ for (const r of this.runs.values()) if (runChanged(r)) return true; return this.shapes.size > 0 || this.pages.some(P => P.rot !== P.page.rotate); } };
@@ -2103,6 +2280,7 @@ function edReset(){
   Object.assign(ED, { pdf: null, bytes: null, name: '', pages: [], sel: null, adding: false, last: null, shapeSel: null, drawTool: null, drag: null });
   ED.runs.clear(); ED.fonts.clear(); ED.shapes.clear();
   if ($('#edShapeTools')){ $('#edShapeTools').classList.add('hidden'); $('#edDrawBtn').classList.remove('primary'); }
+  if ($('#edPenBar')){ $('#edPenBar').classList.add('hidden'); $('#edPenBtn').classList.remove('primary'); }
   ED.fonts.set('Noto Serif', { cls: 'serif', fallback: true, inFile: false });
   ED.fonts.set('Noto Sans', { cls: 'sans', fallback: true, inFile: false });
   edAddCommonFonts();
@@ -2501,8 +2679,29 @@ const SHAPE_DEFS = [
   ['elbow', 'Đường gấp khúc', 'line', 'line'], ['elbowArrow', 'Gấp khúc có mũi tên', 'line', 'line'], ['elbowDbl', 'Gấp khúc hai đầu mũi tên', 'line', 'line'],
   ['curve', 'Đường cong', 'line', 'line'], ['curveArrow', 'Đường cong có mũi tên', 'line', 'line'], ['curveDbl', 'Đường cong hai đầu mũi tên', 'line', 'line'],
   ['freeform', 'Hình tự do (khép kín, tô được nền)', 'line', 'pts'], ['scribble', 'Nét vẽ tay', 'line', 'pts'],
-  ['hl', 'Tô sáng vùng (kéo khung qua chữ)', 'hl', 'box'], ['hlpen', 'Bút dạ quang (tô tay)', 'hl', 'pts']
+  ['hl', 'Tô sáng vùng (kéo khung qua chữ)', 'hl', 'box'], ['hlpen', 'Bút dạ quang (tô tay)', 'hl', 'pts'],
+  ['pen', 'Nét bút', 'pen', 'pts']
 ];
+const FREEHAND = new Set(['pen', 'scribble', 'hlpen', 'freeform']);
+/* Đường cong mượt đi qua các điểm (Catmull-Rom → Bézier bậc 3) */
+function smoothPath(pts){
+  if (pts.length < 3) return 'M' + pts.map(p => PT(p[0], p[1])).join(' L');
+  let d = 'M' + PT(pts[0][0], pts[0][1]);
+  for (let i = 0; i < pts.length - 1; i++){
+    const p0 = pts[Math.max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(i + 2, pts.length - 1)];
+    d += ` C${PT(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)} ${PT(p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)} ${PT(p2[0], p2[1])}`;
+  }
+  return d;
+}
+/* Làm gọn nét vừa vẽ: bỏ điểm quá sát, làm mượt rung tay (giữ 2 đầu) */
+function tidyStroke(pts, minD = 1.2){
+  const out = [pts[0]];
+  for (const p of pts.slice(1)){ const l = out[out.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) >= minD) out.push(p); }
+  if (out.length > 1 && out[out.length - 1] !== pts[pts.length - 1]) out.push(pts[pts.length - 1]);
+  if (out.length < 4) return out;
+  return out.map((p, i) => i === 0 || i === out.length - 1 ? p
+    : [(out[i - 1][0] + 2 * p[0] + out[i + 1][0]) / 4, (out[i - 1][1] + 2 * p[1] + out[i + 1][1]) / 4]);
+}
 const HL = new Set(['hl', 'hlpen']);
 const HL_COLORS = [['#fff200', 'Vàng'], ['#7dff7d', 'Xanh lá'], ['#ff9ed8', 'Hồng'], ['#8fd4ff', 'Xanh dương'], ['#ffbf5e', 'Cam'], ['#d2b3ff', 'Tím']];
 const SHAPE = Object.fromEntries(SHAPE_DEFS.map(([t, name, grp, kind]) => [t, { name, grp, kind }]));
@@ -2518,7 +2717,7 @@ function shapeBox(s){
 /* Hình học của 1 hình: đường SVG (toạ độ pt) + các đầu mũi tên [đỉnh x, y, hướng từ x, y] */
 function shapeGeom(s){
   const t = s.type, kind = SHAPE[t].kind, heads = [];
-  if (kind === 'pts') return { d: 'M' + s.pts.map(p => PT(p[0], p[1])).join(' L') + (t === 'freeform' ? ' Z' : ''), heads };
+  if (kind === 'pts') return { d: (t === 'pen' || t === 'hlpen' ? smoothPath(s.pts) : 'M' + s.pts.map(p => PT(p[0], p[1])).join(' L')) + (t === 'freeform' ? ' Z' : ''), heads };
   if (kind === 'line'){
     let { x1, y1, x2, y2 } = s; const hl = headLen(s), h1 = /dbl/i.test(t), h2 = /arrow|dbl/i.test(t);
     const pull = (ax, ay, bx, by, len) => { const n = Math.hypot(bx - ax, by - ay); return n < len * 1.5 ? [bx, by] : [bx - (bx - ax) / n * len, by - (by - ay) / n * len]; };
@@ -2584,7 +2783,7 @@ function shapeSvg(s, hitW){
                 : `<path d="${g.d}" fill="${s.stroke}"/>`)
       + (hitW ? `<path class="hit${pen ? '' : ' area'}" d="${g.d}" fill="${pen ? 'none' : 'transparent'}" stroke="transparent" stroke-width="${Math.max(s.sw, hitW)}"/>` : '');
   }
-  const g = shapeGeom(s), closed = CLOSED.has(s.type), round = s.type === 'scribble' || s.type === 'freeform';
+  const g = shapeGeom(s), closed = CLOSED.has(s.type), round = FREEHAND.has(s.type);
   const fill = closed && s.fill ? s.fill : 'none', da = dashArr(s).map(fx).join(' ');
   return `<path d="${g.d}" fill="${fill}" stroke="${s.stroke}" stroke-width="${s.sw}" stroke-dasharray="${da}" stroke-linecap="round" stroke-linejoin="${round ? 'round' : 'miter'}"/>`
     + g.heads.map(h => `<path d="${headD(...h, headLen(s))}" fill="${s.stroke}"/>`).join('')
@@ -2645,13 +2844,40 @@ function edShapeAdd(P, base){
 function edSetDrawTool(t){
   ED.drawTool = t || null;
   if (t){ edSetAdding(false); edSelect(null); edShapeSelect(null); }
-  ED.pages.forEach(P => P.svg && P.svg.classList.toggle('drawing', !!t));
-  $('#edDrawBtn').classList.toggle('primary', !!t && !HL.has(t));
+  ED.pages.forEach(P => P.svg && (P.svg.classList.toggle('drawing', !!t), P.svg.classList.toggle('erasing', t === 'eraser')));
+  const penOn = t === 'pen' || t === 'eraser';
+  $('#edDrawBtn').classList.toggle('primary', !!t && !HL.has(t) && !penOn);
   $('#edHlBtn').classList.toggle('primary', !!t && HL.has(t));
+  $('#edPenBtn').classList.toggle('primary', penOn);
+  $('#edPenBar').classList.toggle('hidden', !penOn); $('#edHint').classList.toggle('hidden', penOn);
+  $('#penErase').classList.toggle('on', t === 'eraser');
+  if (penOn) edPenBarSync();
   $('#edHint').textContent = !t ? 'Bấm vào chữ bất kỳ trên trang để sửa.'
     : t === 'hl' ? 'Kéo chuột qua chữ cần tô sáng (tự khớp theo dòng chữ; giữ Alt để tô đúng khung đã kéo) · Esc để thôi'
     : t === 'hlpen' ? 'Kéo chuột để tô bằng bút dạ quang · Esc để thôi'
+    : t === 'pen' ? 'Giữ chuột và viết/vẽ trên trang · Esc để thôi'
+    : t === 'eraser' ? 'Kéo qua nét bút để xóa · Esc để thôi'
     : `Kéo chuột trên trang để vẽ "${SHAPE[t].name}" · giữ Shift để vẽ thẳng/vuông · Esc để thôi`;
+}
+/* Thanh Bút vẽ: màu nhanh + độ dày */
+const PEN_COLORS = [['#000000', 'Đen'], ['#1f3a93', 'Xanh mực'], ['#c00000', 'Đỏ'], ['#0070c0', 'Xanh dương'], ['#00a650', 'Xanh lá']];
+const PEN_WIDTHS = [0.75, 1.5, 2.5, 4, 7];
+function edPenBarSync(){
+  const c = ED.pen.color.toLowerCase();
+  $('#penSw').innerHTML = PEN_COLORS.map(([h, n]) => `<button data-c="${h}" title="${n}" style="background:${h}" class="${h === c ? 'on' : ''}"></button>`).join('');
+  $('#penWidth').innerHTML = PEN_WIDTHS.map(w => `<button class="btn sm${w === ED.pen.sw ? ' on' : ''}" data-w="${w}" title="Nét ${w} pt"><i style="height:${Math.max(1, Math.min(9, w * 1.2))}px"></i></button>`).join('');
+  $('#penColor').value = ED.pen.color;
+}
+/* Tẩy: xóa nét vẽ tay (bút, bút dạ quang, nét vẽ tay) nằm dưới con trỏ */
+function edEraseAt(e){
+  const d = ED.drag; if (!d) return;
+  const P = d.P, [x, y] = edSvgPt(P, e), tol = 6 / P.vp.scale;
+  const segD = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, t = l2 ? clamp(((x - a[0]) * dx + (y - a[1]) * dy) / l2, 0, 1) : 0; return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); };
+  for (const s of [...ED.shapes.values()]){
+    if (s.P !== P || !s.pts || s.type === 'freeform') continue;
+    const lim = s.sw / 2 + tol;
+    for (let i = 0; i < s.pts.length - 1; i++) if (segD(s.pts[i], s.pts[i + 1]) <= lim){ edShapeDelete(s); d.n++; break; }
+  }
 }
 /* Khung chữ (pt, theo trang đang hiển thị) của các đoạn chữ trên trang: dùng để tô sáng khớp dòng chữ */
 function edRunBoxes(P){
@@ -3349,7 +3575,7 @@ async function edSave(){
           }
           continue;
         }
-        const g = shapeGeom(s), da = dashArr(s), round = s.type === 'scribble' || s.type === 'freeform';
+        const g = shapeGeom(s), da = dashArr(s), round = FREEHAND.has(s.type);
         if (round && L.setLineJoin && L.LineJoinStyle) page.pushOperators(L.pushGraphicsState(), L.setLineJoin(L.LineJoinStyle.Round));
         page.drawSvgPath(g.d, { ...base, borderColor: col(s.stroke), borderWidth: s.sw, borderLineCap: LineCapStyle.Round,
           ...(CLOSED.has(s.type) && s.fill ? { color: col(s.fill) } : {}), ...(da.length ? { borderDashArray: da } : {}) });
@@ -3437,9 +3663,10 @@ $('#edFontMore').addEventListener('click', async () => {
     const svg = e.target.closest && e.target.closest('.ed-svg'); if (!svg || e.button !== 0) return;
     const P = ED.pages.find(p => p.svg === svg || p.hlsvg === svg); if (!P) return;
     const pt = edSvgPt(P, e);
-    if (ED.drawTool){
-      const t = ED.drawTool, st = ED.shapeStyle, hl = HL.has(t);
-      const s = edShapeAdd(P, { type: t, x1: pt[0], y1: pt[1], x2: pt[0], y2: pt[1], stroke: hl ? ED.hl.color : st.stroke, sw: hl ? (t === 'hlpen' ? ED.hl.pen : 0) : st.sw, dash: hl ? 'solid' : st.dash,
+    if (ED.drawTool === 'eraser'){ ED.drag = { mode: 'erase', P, n: 0 }; edEraseAt(e); }
+    else if (ED.drawTool){
+      const t = ED.drawTool, st = ED.shapeStyle, hl = HL.has(t), pen = t === 'pen';
+      const s = edShapeAdd(P, { type: t, x1: pt[0], y1: pt[1], x2: pt[0], y2: pt[1], stroke: pen ? ED.pen.color : hl ? ED.hl.color : st.stroke, sw: pen ? ED.pen.sw : hl ? (t === 'hlpen' ? ED.hl.pen : 0) : st.sw, dash: hl || pen ? 'solid' : st.dash,
         fill: CLOSED.has(t) ? st.fill : null, pts: SHAPE[t].kind === 'pts' ? [pt] : null });
       if (!s.pts) delete s.pts;
       ED.drag = { mode: 'new', s, P, start: pt };
@@ -3454,6 +3681,7 @@ $('#edFontMore').addEventListener('click', async () => {
   });
   window.addEventListener('pointermove', e => {
     const d = ED.drag; if (!d) return;
+    if (d.mode === 'erase'){ edEraseAt(e); return; }
     const s = d.s, kind = SHAPE[s.type].kind; let pt = edSvgPt(d.P, e);
     if (d.mode === 'new'){
       if (s.pts){ const l = s.pts[s.pts.length - 1]; if (Math.hypot(pt[0] - l[0], pt[1] - l[1]) > 0.8) s.pts.push(pt); }
@@ -3481,7 +3709,13 @@ $('#edFontMore').addEventListener('click', async () => {
   });
   window.addEventListener('pointerup', e => {
     const d = ED.drag; if (!d) return; ED.drag = null;
+    if (d.mode === 'erase'){ if (d.n) edCommit('Tẩy nét bút'); return; }
     const s = d.s;
+    if (d.mode === 'new' && s.type === 'pen'){ // giữ bút để viết tiếp; nét được làm mượt
+      if (s.pts.length < 2) s.pts.push([s.pts[0][0] + 0.05, s.pts[0][1]]); // chấm 1 điểm
+      else s.pts = tidyStroke(s.pts, Math.max(0.6, s.sw * 0.35));
+      edShapeRender(s); edCount(); edCommit('Nét bút'); return;
+    }
     const label = d.mode === 'new' ? (HL.has(s.type) ? 'Tô sáng' : 'Vẽ ' + SHAPE[s.type].name.toLowerCase()) : d.mode === 'move' ? 'Di chuyển hình' : 'Đổi cỡ hình';
     queueMicrotask(() => edCommit(label)); // chốt bước sau khi xử lý xong
     if (d.mode === 'new' && s.type === 'hl'){
@@ -3546,6 +3780,17 @@ $('#edFontMore').addEventListener('click', async () => {
     if (!ED.pdf){ toast('Hãy mở file PDF trước', 'err'); return; }
     edSetDrawTool(ED.drawTool === 'hl' ? null : 'hl');
   });
+  $('#edPenBtn').addEventListener('click', e => {
+    e.stopPropagation();
+    if (!ED.pdf){ toast('Hãy mở file PDF trước', 'err'); return; }
+    edSetDrawTool(ED.drawTool === 'pen' || ED.drawTool === 'eraser' ? null : 'pen');
+  });
+  $('#penSw').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (!b) return; ED.pen.color = b.dataset.c; edSetDrawTool('pen'); });
+  $('#penColor').addEventListener('input', () => { ED.pen.color = $('#penColor').value; edPenBarSync(); if (ED.drawTool !== 'pen') edSetDrawTool('pen'); });
+  $('#penWidth').addEventListener('click', e => { const b = e.target.closest('button[data-w]'); if (!b) return; ED.pen.sw = +b.dataset.w; edSetDrawTool('pen'); });
+  $('#penErase').addEventListener('click', () => edSetDrawTool(ED.drawTool === 'eraser' ? 'pen' : 'eraser'));
+  $('#penDone').addEventListener('click', () => edSetDrawTool(null));
+  cpAttach($('#penColor'));
   $('#edHL').addEventListener('mousedown', e => e.preventDefault());
   $('#edHL').addEventListener('click', () => { // tô sáng nhanh đoạn chữ đang chọn
     const r = ED.sel; if (!r) return;
