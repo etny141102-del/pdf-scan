@@ -400,7 +400,8 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
           <button data-mode="portrait">👤 Ảnh chân dung</button>
         </div>
         <div class="seg" id="segFilter">
-          <button data-filter="magic">✨ Magic Color</button>
+          <button data-filter="true" title="Giữ đúng màu thật của thẻ/giấy (nền màu, hoa văn, da mặt), chỉ khử bóng, làm sáng và nét – như máy scan màu">🎨 Màu thật</button>
+          <button data-filter="magic" title="Nền trắng tinh, chữ đậm, màu mực/dấu rực – hợp biên bản, văn bản giấy trắng">✨ Magic Color</button>
           <button data-filter="bw">◐ Đen trắng</button>
           <button data-filter="original">🖼 Ảnh gốc</button>
         </div>
@@ -938,7 +939,16 @@ async function loadFile(f){
   src.close && src.close();
   const p = await makePage(c, f.name || 'Ảnh dán', detectCorners(c) || FULL());
   // Tự nhận diện: ảnh chụp người (da chiếm nhiều, không phải tờ giấy có ảnh thẻ) → chế độ Chân dung an toàn
-  try { const cs = clipStats(c); if (cs.skinF > 0.16){ setMode(p, 'portrait'); p._autoPortrait = true; } } catch(e){}
+  try {
+    const cs = clipStats(c);
+    if (cs.skinF > 0.16){ setMode(p, 'portrait'); p._autoPortrait = true; }
+    else {
+      // Thẻ / giấy tờ có ảnh người hoặc nền màu (CCCD, hộ chiếu, bằng lái…) → "🎨 Màu thật" giữ đúng màu như bản gốc
+      const q = isFull(p.corners) ? c : warp(c, p.corners, 900), A = analyzePhoto(q), pc = A.paper;
+      const tint = Math.max(...pc) - Math.min(...pc);
+      if (A.faces || (A.boxes.length && tint > 14) || tint > 22){ p.filter = 'true'; p._autoTrue = true; }
+    }
+  } catch(e){ console.warn(e); }
   return p;
 }
 async function makePage(c, name, corners){
@@ -1035,6 +1045,8 @@ async function addFiles(list){
   if (ok){
     toast(`Đã thêm ${ok} trang`, 'ok'); refreshEditor();
     const ap = state.pages.filter(p => p._autoPortrait); ap.forEach(p => delete p._autoPortrait);
+    const at = state.pages.filter(p => p._autoTrue); at.forEach(p => delete p._autoTrue);
+    if (at.length) toast(`🎨 Nhận ra ${at.length} trang là thẻ / giấy tờ có ảnh hoặc nền màu → dùng bộ lọc "Màu thật" (giữ đúng màu bản gốc, làm sáng & nét). Muốn nền trắng tinh thì chọn "✨ Magic Color".`);
     if (ap.length) toast(`👤 Nhận ra ${ap.length} ảnh chụp người → tự chuyển sang chế độ Chân dung (an toàn cho da mặt, không cháy sáng). Có thể đổi lại "Giấy tờ" nếu cần.`);
   }
 }
@@ -1194,6 +1206,7 @@ function applyScanFilter(canvas, filter){
   if (filter === 'original') return;
   const ctx = g2d(canvas), img = ctx.getImageData(0, 0, canvas.width, canvas.height), d = img.data;
   const bg = estimateBg(canvas);
+  if (filter === 'true'){ trueColor(canvas, ctx, img, bg); return; }
   if (filter === 'magic'){
     const lo = 0.18, inv = 1 / (0.88 - lo);
     for (let i = 0; i < d.length; i += 4){
@@ -1209,6 +1222,53 @@ function applyScanFilter(canvas, filter){
       let v = (gr / (bgg + 1) - lo) * inv; v = v < 0 ? 0 : v > 1 ? 1 : v; v = v * v * (3 - 2 * v);
       d[i] = d[i+1] = d[i+2] = v * 255;
     }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+/* --- 🎨 Màu thật: như máy scan màu / photocopy màu — GIỮ màu nền thẻ, hoa văn, màu da;
+   chỉ khử bóng/đèn chiếu không đều, sáng & trong hơn, chữ đen rõ, nét tăng vừa phải --- */
+function trueColor(canvas, ctx, img, bg){
+  const W = canvas.width, H = canvas.height, d = img.data, N = d.length;
+  // màu nền chung (trung vị nền ước lượng) → dùng làm "chuẩn" khi khử bóng (giữ tông màu thẻ)
+  const R = [], G = [], B = [];
+  for (let i = 0; i < N; i += 4 * 37){ R.push(bg[i]); G.push(bg[i + 1]); B.push(bg[i + 2]); }
+  const med = a => a.sort((x, y) => x - y)[a.length >> 1], gm = [med(R), med(G), med(B)];
+  // 1) khử bóng: chia cho nền tại chỗ rồi nhân màu nền chung (độ chiếu sáng đều, màu giữ nguyên)
+  for (let i = 0; i < N; i += 4) for (let c = 0; c < 3; c++){
+    const b = Math.max(40, bg[i + c]), f = clamp(gm[c] / b, 0.6, 1.8);
+    d[i + c] = d[i + c] * (1 + (f - 1) * 0.85);
+  }
+  // 2) phơi sáng: nền chung lên ~238 (không đổi tỉ lệ màu → không mất màu xanh/vàng của thẻ), vùng sáng nén mềm
+  const gl = 0.299 * gm[0] + 0.587 * gm[1] + 0.114 * gm[2], gain = clamp(242 / Math.max(60, gl), 0.9, 1.6);
+  const hist = new Uint32Array(256); for (let i = 0; i < N; i += 16) hist[(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) | 0]++;
+  let tot = 0; for (const v of hist) tot += v; let acc = 0, blk = 0; for (let v = 0; v < 256; v++){ acc += hist[v]; if (acc >= tot * 0.004){ blk = v; break; } }
+  const lo = Math.min(blk * 0.85, 70), knee = 0.86, xm = 1.25, kk = 1.6, lut = new Float32Array(1024);
+  const top = 1 - Math.exp(-kk * (xm - knee) / (1 - knee));
+  for (let t = 0; t < 1024; t++){
+    let x = (t / 1023 * 2 * 255 * gain - lo) / (255 - lo); x = Math.max(0, x);   // điểm đen: mực về đen sâu
+    let y = x <= knee ? x : knee + (1 - knee) * (1 - Math.exp(-kk * (x - knee) / (1 - knee))) / top;  // vùng sáng nén mềm, không cháy
+    y = Math.pow(y, 1.05); lut[t] = clamp(y, 0, 1) * 255;                          // tương phản trung tính, nhẹ
+  }
+  // áp đường cong lên ĐỘ SÁNG, giữ nguyên độ lệch màu (sắc độ) → làm sáng mà màu nền không bị ngả vàng/rực lên
+  const f = 1023 / (2 * 255);
+  for (let i = 0; i < N; i += 4){
+    const r = d[i], g = d[i + 1], b = d[i + 2], l = 0.299 * r + 0.587 * g + 0.114 * b, l2 = lut[Math.min(1023, l * f | 0)];
+    const k = l2 < 20 ? l2 / 20 : 1; // vùng rất tối: thu nhỏ sắc độ theo để mực đen không bị loang màu
+    d[i] = l2 + (r - l) * k; d[i + 1] = l2 + (g - l) * k; d[i + 2] = l2 + (b - l) * k;
+  }
+  // 3) độ trong (local contrast): tách chữ khỏi hoa văn nền mà không làm gắt màu
+  const rr = Math.max(4, Math.round(Math.max(W, H) * 0.012)), bl = boxBlur(d, W, H, rr);
+  for (let i = 0; i < N; i += 4){
+    const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2], lb = 0.299 * bl[i] + 0.587 * bl[i + 1] + 0.114 * bl[i + 2];
+    const add = (l - lb) * 0.28 * (l < lb ? 1.2 : 0.6); // đậm chữ hơn là sáng viền
+    d[i] += add; d[i + 1] += add; d[i + 2] += add;
+  }
+  // 4) màu tươi nhẹ (+10%), mực đen gần xám → đen trung tính
+  for (let i = 0; i < N; i += 4){
+    const r = d[i], g = d[i + 1], b = d[i + 2], l = 0.299 * r + 0.587 * g + 0.114 * b, ch = Math.max(r, g, b) - Math.min(r, g, b);
+    const s = l < 90 && ch < 45 ? 0.55 : ch > 45 ? 1.08 : 1; // chỉ tươi thêm màu rõ (da, dấu đỏ, ảnh), nền nhạt giữ nguyên
+    d[i] = l + (r - l) * s; d[i + 1] = l + (g - l) * s; d[i + 2] = l + (b - l) * s;
   }
   ctx.putImageData(img, 0, 0);
 }
@@ -1492,9 +1552,11 @@ function analyzePhoto(src){
   const cont = new Float32Array(N), skin = new Uint8Array(N), L = new Float32Array(N);
   for (let i = 0, j = 0; j < N; i += 4, j++){
     const r = d[i], g = d[i + 1], b = d[i + 2], l = 0.299 * r + 0.587 * g + 0.114 * b, bl = 0.299 * bg[i] + 0.587 * bg[i + 1] + 0.114 * bg[i + 2];
-    const ch = Math.max(r, g, b) - Math.min(r, g, b), sk = skinYCC(r, g, b);
+    // "khác nền" tính theo màu nền tại chỗ (thẻ/giấy có nền màu xanh, vàng, hoa văn không bị coi là ảnh)
+    const sk = skinYCC(r, g, b), df = Math.max(Math.abs(r - bg[i]), Math.abs(g - bg[i + 1]), Math.abs(b - bg[i + 2]));
+    const chD = Math.abs((Math.max(r, g, b) - Math.min(r, g, b)) - (Math.max(bg[i], bg[i + 1], bg[i + 2]) - Math.min(bg[i], bg[i + 1], bg[i + 2])));
     L[j] = l; skin[j] = sk ? 1 : 0;
-    cont[j] = (l / (bl + 1) < 0.86 || ch > 34 || (sk && ch > 16)) ? 1 : 0;
+    cont[j] = (l / (bl + 1) < 0.86 || (df > 40 && chD > 18) || (sk && df > 22)) ? 1 : 0;
   }
   // vùng ảnh = nơi "có nội dung" dày đặc (chữ chỉ phủ ~20–45%, ảnh chụp phủ gần kín)
   const R = Math.max(3, Math.round(Math.max(w, h) * 0.025)), dens = boxSum(cont, w, h, R), sdens = boxSum(skin, w, h, R);
@@ -1521,6 +1583,7 @@ function analyzePhoto(src){
     for (let y = c.y0; y <= c.y1; y++) for (let x = c.x0; x <= c.x1; x++){ const j = y * w + x; if (lab[j] !== c.id) continue; sk += skin[j]; s1 += L[j]; s2 += L[j] * L[j]; }
     const std = Math.sqrt(Math.max(0, s2 / c.area - (s1 / c.area) ** 2)), skinF = sk / c.area;
     if (std < 18 && skinF < 0.08) continue; // khối màu phẳng (ô tô màu, thanh tiêu đề) – không phải ảnh
+    if (skinF < 0.08 && c.area < N * 0.03) continue; // khối chữ in đậm nhỏ (số thẻ, tiêu đề) – không phải ảnh
     const face = skinF > 0.1 && sk > N * 0.002; if (face) faces++;
     const fill = c.area / (bw * bh);
     if (fill >= 0.5){ // ảnh chữ nhật (ảnh thẻ) → bảo vệ cả khung, kể cả chỗ cháy trắng bên trong
@@ -1594,7 +1657,8 @@ function protectRegions(c, raw, A, p){
   const X0 = Math.max(0, Math.floor(x0 * sx) - 2), Y0 = Math.max(0, Math.floor(y0 * sy) - 2), X1 = Math.min(W, Math.ceil((x1 + 1) * sx) + 2), Y1 = Math.min(H, Math.ceil((y1 + 1) * sy) + 2), RW = X1 - X0, RH = Y1 - Y0;
   const part = mk(RW, RH); g2d(part).drawImage(raw, X0, Y0, RW, RH, 0, 0, RW, RH);
   const pc = g2d(part), pi = pc.getImageData(0, 0, RW, RH);
-  safeTone(pi.data, p.filter === 'original' ? null : A.paper, { hot: A.hot, bw: p.filter === 'bw', lift: p.filter === 'original' ? 0.03 : 0.07 });
+  const keepCol = p.filter === 'original' || p.filter === 'true';
+  safeTone(pi.data, keepCol ? null : A.paper, { hot: A.hot, bw: p.filter === 'bw', lift: keepCol ? 0.03 : 0.07 });
   pc.putImageData(pi, 0, 0);
   applyAdjust(part, safeAdj(p.adj), 0.15, { skin: true });
   // mặt nạ phóng to mượt tới kích thước thật
@@ -1625,14 +1689,14 @@ async function renderPage(p, maxDim, opt = {}){
       const ctx = g2d(c), im = ctx.getImageData(0, 0, c.width, c.height), bgc = estimateBg(c);
       let r = [], g = [], b = []; for (let i = 0; i < bgc.length; i += 64){ r.push(bgc[i]); g.push(bgc[i + 1]); b.push(bgc[i + 2]); }
       const med = a => a.sort((x, y) => x - y)[a.length >> 1];
-      safeTone(im.data, p.filter === 'original' ? null : [med(r), med(g), med(b)], { hot: A.hot, bw: p.filter === 'bw' }); ctx.putImageData(im, 0, 0);
+      safeTone(im.data, p.filter === 'original' || p.filter === 'true' ? null : [med(r), med(g), med(b)], { hot: A.hot, bw: p.filter === 'bw' }); ctx.putImageData(im, 0, 0);
       const a2 = { ...p.adj, k: Math.round((p.adj.k || 0) * 0.5), w: 0 };
       applyAdjust(c, a2, p.filter === 'original' ? 0 : 0.3, { skin: true });
     } else {
       // giữ bản gốc để xử lý riêng vùng ảnh/mặt người (kể cả bộ lọc Ảnh gốc: tránh "làm đậm chữ", "trắng nền" đè lên mặt)
       const raw = prot === 'auto' && A.boxes && A.boxes.length ? (() => { const r = mk(c.width, c.height); r.getContext('2d').drawImage(c, 0, 0); return r; })() : null;
       applyScanFilter(c, p.filter);
-      applyAdjust(c, p.adj, p.filter === 'magic' ? 0.6 : p.filter === 'bw' ? 0.3 : 0);
+      applyAdjust(c, p.adj, p.filter === 'magic' ? 0.6 : p.filter === 'true' ? 0.5 : p.filter === 'bw' ? 0.3 : 0);
       if (raw) protectRegions(c, raw, A, p);
     }
   } else {
@@ -2206,7 +2270,7 @@ $('#btnModeAll').addEventListener('click', () => {
   const p = cur(); if (!p) return;
   state.pages.forEach(q => { if (q === p) return; setMode(q, p.mode); q.filter = p.filter; q.protect = p.protect; q.bg = p.bg; q.tol = p.tol; q.psize = p.psize; });
   renderList(); queueAllThumbs();
-  toast(`Đã áp dụng "${p.mode === 'scan' ? 'Giấy tờ – ' + { magic: 'Magic Color', bw: 'Đen trắng', original: 'Ảnh gốc' }[p.filter] : 'Chân dung'}" cho ${state.pages.length} trang`, 'ok');
+  toast(`Đã áp dụng "${p.mode === 'scan' ? 'Giấy tờ – ' + { true: 'Màu thật', magic: 'Magic Color', bw: 'Đen trắng', original: 'Ảnh gốc' }[p.filter] : 'Chân dung'}" cho ${state.pages.length} trang`, 'ok');
 });
 $('#resultWrap').addEventListener('click', e => { if (e.target.id === 'resultCanvas') $('#resultWrap').classList.toggle('zoom'); });
 
@@ -3149,7 +3213,7 @@ var MAIN_H = new History({
     const [i, x, y] = ch[0], pre = ch.length > 1 ? `${ch.length} trang: ` : `Trang ${i + 1}: `;
     if (x.rot !== y.rot) return pre + 'xoay';
     if (x.mode !== y.mode) return pre + (y.mode === 'scan' ? 'chế độ Giấy tờ' : 'chế độ Chân dung');
-    if (x.filter !== y.filter) return pre + 'bộ lọc ' + ({ magic: 'Magic Color', bw: 'Đen trắng', original: 'Ảnh gốc' }[y.filter] || y.filter);
+    if (x.filter !== y.filter) return pre + 'bộ lọc ' + ({ true: 'Màu thật', magic: 'Magic Color', bw: 'Đen trắng', original: 'Ảnh gốc' }[y.filter] || y.filter);
     if (x.protect !== y.protect) return pre + 'bảo vệ mặt ' + ({ auto: 'Tự động', all: 'Cả trang', off: 'Tắt' }[y.protect] || '');
     if (JSON.stringify(x.corners) !== JSON.stringify(y.corners)) return pre + 'cắt 4 góc';
     const ak = ADJ.filter(([k]) => k && (x.adj[k] || 0) !== (y.adj[k] || 0));
