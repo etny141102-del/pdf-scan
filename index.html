@@ -124,6 +124,18 @@ body{display:flex;flex-direction:column;height:100vh}
 .result-wrap.zoom canvas{max-width:none;max-height:none;cursor:zoom-out;margin:auto;display:block}
 .stage-loading{position:absolute;top:12px;right:12px;background:rgba(15,23,42,.8);color:#fff;padding:6px 12px;border-radius:999px;font-size:12px;display:flex;gap:8px;align-items:center}
 .stage-loading .spin{width:14px;height:14px;border-width:2px}
+.cmp-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px}
+.cmp-box{position:relative;box-shadow:0 4px 24px rgba(15,23,42,.18);background:#fff;user-select:none;touch-action:none;cursor:ew-resize;max-width:100%;max-height:100%}
+.cmp-box canvas{display:block;width:100%;height:100%}
+.cmp-box #cmpAfter{position:absolute;inset:0;clip-path:inset(0 0 0 var(--x,50%))}
+.cmp-line{position:absolute;top:0;bottom:0;left:var(--x,50%);width:2px;margin-left:-1px;background:#2563eb;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
+.cmp-line span{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#2563eb;color:#fff;font-size:11px;padding:6px 7px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.cmp-tag{position:absolute;bottom:8px;font-size:11px;background:rgba(15,23,42,.72);color:#fff;padding:3px 8px;border-radius:6px;pointer-events:none}
+.cmp-tag.l{left:8px}.cmp-tag.r{right:8px}
+.stage-warn{position:absolute;left:12px;right:12px;top:10px;z-index:5;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.stage-warn div{pointer-events:auto;align-self:flex-start;font-size:12.5px;padding:7px 11px;border-radius:9px;box-shadow:0 2px 10px rgba(0,0,0,.12);max-width:640px}
+.stage-warn .ok{background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0}
+.stage-warn .bad{background:#fff7ed;color:#9a3412;border:1px solid #fdba74}
 .stage-hint{padding:7px 14px;font-size:12px;color:var(--muted);background:#fff;border-top:1px solid var(--line)}
 
 /* Right cards */
@@ -386,6 +398,11 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
           <button data-filter="bw">◐ Đen trắng</button>
           <button data-filter="original">🖼 Ảnh gốc</button>
         </div>
+        <div class="seg" id="segProt" title="Bảo vệ ảnh thẻ / mặt người khỏi bị cháy sáng khi lọc giấy tờ">
+          <button data-prot="auto" title="Tự tìm ảnh thẻ, mặt người, ảnh hiện trường trong giấy → xử lý riêng, không cháy sáng">🛡 Bảo vệ mặt: Tự động</button>
+          <button data-prot="all" title="Cả trang xử lý an toàn như ảnh chụp: không ngưỡng trắng-đen cứng, giữ vùng sáng, giữ sắc da">Cả trang</button>
+          <button data-prot="off" title="Tắt bảo vệ: lọc giấy tờ mạnh cho toàn trang (chỉ dùng khi trang không có ảnh người)">Tắt</button>
+        </div>
         <div class="seg hidden" id="segBg">
           <button data-bg="keep">Giữ nền gốc</button>
           <button data-bg="white">⬜ Chuyển nền trắng</button>
@@ -398,6 +415,7 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
         <div class="seg" id="segView">
           <button data-view="result">👁 Kết quả</button>
           <button data-view="crop">✂ Chỉnh 4 góc</button>
+          <button data-view="cmp" title="Kéo thanh dọc để so sánh ảnh gốc và kết quả">◧ So sánh Trước / Sau</button>
         </div>
         <span id="cropTools" class="hidden">
           <button class="btn sm" id="btnAuto" title="Tự động tìm mép tờ giấy">🎯 Tự nhận góc</button>
@@ -409,6 +427,12 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
       <div class="stage" id="stage">
         <canvas id="cropCanvas" class="hidden"></canvas>
         <div class="result-wrap" id="resultWrap"><canvas id="resultCanvas"></canvas></div>
+        <div class="cmp-wrap hidden" id="cmpWrap"><div class="cmp-box" id="cmpBox">
+          <canvas id="cmpBefore"></canvas><canvas id="cmpAfter"></canvas>
+          <div class="cmp-line" id="cmpLine"><span>◀ ▶</span></div>
+          <b class="cmp-tag l">TRƯỚC (ảnh gốc)</b><b class="cmp-tag r">SAU (kết quả)</b>
+        </div></div>
+        <div class="stage-warn hidden" id="stageWarn"></div>
         <div class="stage-loading hidden" id="stageLoading"><div class="spin"></div>Đang xử lý…</div>
       </div>
       <div class="stage-hint" id="stageHint"></div>
@@ -460,6 +484,22 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
         <div class="sub-hint" id="qualityHint"></div>
       </div>
       <div class="field">
+        <label class="lb">Độ phân giải (DPI)</label>
+        <div class="seg full" id="segDpi">
+          <button data-dpi="150">150</button>
+          <button data-dpi="200">200</button>
+          <button data-dpi="300">300</button>
+        </div>
+        <div class="sub-hint" id="dpiHint"></div>
+      </div>
+      <div class="field">
+        <label class="chk"><input type="checkbox" id="chkMargin" checked> Lề trắng quanh trang (viền scan)</label>
+      </div>
+      <div class="field">
+        <label class="lb">Dấu chìm / watermark <span style="font-weight:400;color:var(--muted)">(để trống = không có)</span></label>
+        <input type="text" id="inWm" placeholder="VD: BẢN SAO – CHỈ DÙNG ĐỂ ĐỐI CHIẾU">
+      </div>
+      <div class="field">
         <label class="lb">Tên file</label>
         <div class="inline-suffix"><input type="text" id="inName" placeholder="Scan_..."><span>.pdf</span></div>
       </div>
@@ -473,6 +513,10 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
       <div class="field" style="display:flex;flex-direction:column;gap:8px;margin-top:14px">
         <button class="btn block" id="btnPreview2">👁 Xem trước toàn bộ</button>
         <button class="btn primary block" id="btnExport2">⬇ Xuất PDF</button>
+        <div class="row" style="gap:6px">
+          <button class="btn" id="btnImg" style="flex:1" title="Xuất từng trang thành ảnh sạch (đã lọc, đúng DPI). Nhiều trang → 1 file .zip">🖼 Xuất ảnh sạch</button>
+          <div class="seg" id="segImgFmt"><button data-fmt="jpg" title="JPG chất lượng cao (nhẹ)">JPG</button><button data-fmt="png" title="PNG không nén mất (nét nhất, nặng hơn)">PNG</button></div>
+        </div>
         <button class="btn block" id="btnWord2">📝 Xuất Word (.docx)</button>
       </div>
     </section>
@@ -832,14 +876,14 @@ function toast(msg, type = '', action){
    Trạng thái
    ========================================================= */
 const QUALITY = {
-  low:    { max: 1240, jpg: 0.50, hint: 'Nhẹ nhất (~100–250 KB/trang), đủ đọc trên màn hình, gửi email/Zalo.' },
-  medium: { max: 1800, jpg: 0.70, hint: 'Cân bằng (~250–500 KB/trang), in A4 rõ chữ. Khuyên dùng.' },
-  high:   { max: 2600, jpg: 0.88, hint: 'Nét nhất (~0.6–1.5 MB/trang), dùng lưu trữ, in ấn chất lượng.' }
+  low:    { jpg: 0.55, hint: 'Nén mạnh, file nhẹ nhất – gửi email/Zalo, đọc trên màn hình.' },
+  medium: { jpg: 0.75, hint: 'Cân bằng dung lượng và độ nét, in A4 rõ chữ. Khuyên dùng.' },
+  high:   { jpg: 0.90, hint: 'Nén rất nhẹ, giữ tối đa chi tiết ảnh/mặt người – lưu trữ, in ấn.' }
 };
 const PAPERS = { a4p: [210, 297], a4l: [297, 210] };
-const S = Object.assign({ paper: 'a4p', quality: 'medium', footer: '', pageNum: false },
+const S = Object.assign({ paper: 'a4p', quality: 'medium', footer: '', pageNum: false, dpi: 200, margin: true, wm: '', fmt: 'jpg' },
   JSON.parse(localStorage.getItem('img2pdf.settings') || '{}'));
-const saveSettings = () => localStorage.setItem('img2pdf.settings', JSON.stringify({ paper: S.paper, quality: S.quality, footer: S.footer, pageNum: S.pageNum }));
+const saveSettings = () => localStorage.setItem('img2pdf.settings', JSON.stringify({ paper: S.paper, quality: S.quality, footer: S.footer, pageNum: S.pageNum, dpi: S.dpi, margin: S.margin, wm: S.wm, fmt: S.fmt }));
 
 const state = { pages: [], selId: null, view: 'result' };
 let uid = 0;
@@ -886,12 +930,15 @@ async function loadFile(f){
   const w = Math.round(src.width * k), h = Math.round(src.height * k);
   const c = k < 0.5 ? resample(src, w, h) : (() => { const c = mk(w, h), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(src, 0, 0, w, h); return c; })();
   src.close && src.close();
-  return makePage(c, f.name || 'Ảnh dán', detectCorners(c) || FULL());
+  const p = await makePage(c, f.name || 'Ảnh dán', detectCorners(c) || FULL());
+  // Tự nhận diện: ảnh chụp người (da chiếm nhiều, không phải tờ giấy có ảnh thẻ) → chế độ Chân dung an toàn
+  try { const cs = clipStats(c); if (cs.skinF > 0.16){ setMode(p, 'portrait'); p._autoPortrait = true; } } catch(e){}
+  return p;
 }
 async function makePage(c, name, corners){
   const blob = await canvasToBlob(c, 'image/jpeg', 0.92);
   const p = { id: ++uid, name, blob, w: c.width, h: c.height, rot: 0, mode: 'scan', filter: 'magic',
-    corners, _scan: null, _port: null, adj: ADJ0(), bg: 'keep', tol: 30, psize: 70, thumb: null };
+    corners, _scan: null, _port: null, adj: ADJ0(), protect: 'auto', bg: 'keep', tol: 30, psize: 70, thumb: null };
   try { bmpCache.set(p.id, await createImageBitmap(c)); } catch(e){}
   return p;
 }
@@ -979,7 +1026,11 @@ async function addFiles(list){
     await sleep(0);
   }
   hideBusy();
-  if (ok){ toast(`Đã thêm ${ok} trang`, 'ok'); refreshEditor(); }
+  if (ok){
+    toast(`Đã thêm ${ok} trang`, 'ok'); refreshEditor();
+    const ap = state.pages.filter(p => p._autoPortrait); ap.forEach(p => delete p._autoPortrait);
+    if (ap.length) toast(`👤 Nhận ra ${ap.length} ảnh chụp người → tự chuyển sang chế độ Chân dung (an toàn cho da mặt, không cháy sáng). Có thể đổi lại "Giấy tờ" nếu cần.`);
+  }
 }
 
 /* =========================================================
@@ -1217,7 +1268,7 @@ function minFilter3(src, W, H){
 }
 
 /* --- Chỉnh tay: khử nhiễu → khử ám màu → trắng nền → sáng/tương phản/gamma → đậm chữ → làm nét → màu --- */
-function applyAdjust(canvas, adj, baseSharp){
+function applyAdjust(canvas, adj, baseSharp, opts = {}){
   const A = k => adj[k] || 0;
   const amount = baseSharp + A('s') / 40, vivid = A('v') / 100;
   if (!A('b') && !A('c') && !A('g') && !A('n') && !A('k') && !A('w') && !A('wb') && !A('sat') && amount <= 0 && !vivid) return;
@@ -1283,13 +1334,16 @@ function applyAdjust(canvas, adj, baseSharp){
       for (let i = 0; i < N; i += 4){ d[i] += (mn[i] - d[i]) * b; d[i + 1] += (mn[i + 1] - d[i + 1]) * b; d[i + 2] += (mn[i + 2] - d[i + 2]) * b; }
     }
   }
-  // 6) Làm nét thông minh: unsharp mask theo độ sáng, có ngưỡng để không khuếch đại hạt nhiễu
+  // 6) Làm nét thông minh: unsharp mask theo độ sáng, có ngưỡng để không khuếch đại hạt nhiễu.
+  //    Có opts.skin: chỉ làm nét ở biên rõ (tóc, mắt, viền), hầu như không đụng vào da mịn.
   if (amount > 0){
-    const r = W * H > 4e6 ? 2 : 1, bl = boxBlur(d, W, H, r), thr = 2 + A('n') / 25;
+    const r = W * H > 4e6 ? 2 : 1, bl = boxBlur(d, W, H, r), thr = 2 + A('n') / 25, sk = !!opts.skin;
     for (let i = 0; i < N; i += 4){
       const df = lum(i) - (0.299 * bl[i] + 0.587 * bl[i + 1] + 0.114 * bl[i + 2]), ad = Math.abs(df);
-      if (ad <= thr) continue;
-      const add = amount * Math.sign(df) * (ad - thr);
+      let t = thr, am = amount;
+      if (sk){ t = thr + 4; if (skinYCC(d[i], d[i + 1], d[i + 2])){ t = thr + 9; am *= 0.35; } }
+      if (ad <= t) continue;
+      const add = am * Math.sign(df) * Math.min(ad - t, 40) * (sk ? Math.min(1, (ad - t) / 12) : 1);
       d[i] += add; d[i + 1] += add; d[i + 2] += add;
     }
   }
@@ -1388,17 +1442,197 @@ function whitenBackground(canvas, tol){
   return qt / N;
 }
 
+/* =========================================================
+   BẢO VỆ ẢNH / MẶT NGƯỜI (portrait-safe)
+   Bộ lọc giấy tờ chia cho "nền giấy" rồi kéo giãn → vùng da sáng bị coi là giấy và cháy trắng.
+   Ở đây: tìm vùng ảnh (ảnh thẻ, ảnh hiện trường, mặt người) → xử lý riêng bằng đường cong mềm
+   (không ngưỡng cứng, nén vùng sáng, nâng nhẹ vùng tối, giữ màu da), rồi ghép lại có viền mềm.
+   ========================================================= */
+const skinYCC = (r, g, b) => {
+  const y = 0.299 * r + 0.587 * g + 0.114 * b, cr = 128 + 0.5 * r - 0.4187 * g - 0.0813 * b, cb = 128 - 0.1687 * r - 0.3313 * g + 0.5 * b;
+  return y > 40 && cr > 134 && cr < 182 && cb > 77 && cb < 130 && r > g && r > b && r - b > 12;
+};
+function components(bin, w, h){ // vùng liên thông 4 hướng
+  const lab = new Int32Array(w * h).fill(-1), out = [], q = new Int32Array(w * h);
+  for (let s = 0; s < w * h; s++){
+    if (!bin[s] || lab[s] >= 0) continue;
+    const id = out.length; let qh = 0, qt = 0, x0 = w, y0 = h, x1 = 0, y1 = 0; q[qt++] = s; lab[s] = id;
+    while (qh < qt){
+      const p = q[qh++], x = p % w, y = (p / w) | 0;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (x > 0 && bin[p - 1] && lab[p - 1] < 0){ lab[p - 1] = id; q[qt++] = p - 1; }
+      if (x < w - 1 && bin[p + 1] && lab[p + 1] < 0){ lab[p + 1] = id; q[qt++] = p + 1; }
+      if (y > 0 && bin[p - w] && lab[p - w] < 0){ lab[p - w] = id; q[qt++] = p - w; }
+      if (y < h - 1 && bin[p + w] && lab[p + w] < 0){ lab[p + w] = id; q[qt++] = p + w; }
+    }
+    out.push({ id, area: qt, x0, y0, x1, y1 });
+  }
+  return { lab, comps: out };
+}
+const boxSum = (a, w, h, r) => { // trung bình cửa sổ (2r+1)² bằng ảnh tích phân
+  const I = new Float64Array((w + 1) * (h + 1)), o = new Float32Array(w * h);
+  for (let y = 0; y < h; y++){ let s = 0; for (let x = 0; x < w; x++){ s += a[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + s; } }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){
+    const xa = Math.max(0, x - r), xb = Math.min(w, x + r + 1), ya = Math.max(0, y - r), yb = Math.min(h, y + r + 1);
+    o[y * w + x] = (I[yb * (w + 1) + xb] - I[ya * (w + 1) + xb] - I[yb * (w + 1) + xa] + I[ya * (w + 1) + xa]) / ((xb - xa) * (yb - ya));
+  }
+  return o;
+};
+/* Phân tích (ở ảnh nhỏ ~320px): mặt nạ vùng ảnh m[0..1], số khuôn mặt, màu giấy, mức cháy sáng gốc */
+function analyzePhoto(src){
+  const W = src.width, H = src.height, k = Math.min(1, 320 / Math.max(W, H));
+  const w = Math.max(16, Math.round(W * k)), h = Math.max(16, Math.round(H * k)), N = w * h;
+  const s = resample(src, w, h), d = g2d(s).getImageData(0, 0, w, h).data, bg = estimateBg(s);
+  const cont = new Float32Array(N), skin = new Uint8Array(N), L = new Float32Array(N);
+  for (let i = 0, j = 0; j < N; i += 4, j++){
+    const r = d[i], g = d[i + 1], b = d[i + 2], l = 0.299 * r + 0.587 * g + 0.114 * b, bl = 0.299 * bg[i] + 0.587 * bg[i + 1] + 0.114 * bg[i + 2];
+    const ch = Math.max(r, g, b) - Math.min(r, g, b), sk = skinYCC(r, g, b);
+    L[j] = l; skin[j] = sk ? 1 : 0;
+    cont[j] = (l / (bl + 1) < 0.86 || ch > 34 || (sk && ch > 16)) ? 1 : 0;
+  }
+  // vùng ảnh = nơi "có nội dung" dày đặc (chữ chỉ phủ ~20–45%, ảnh chụp phủ gần kín)
+  const R = Math.max(3, Math.round(Math.max(w, h) * 0.025)), dens = boxSum(cont, w, h, R), sdens = boxSum(skin, w, h, R);
+  const cand = new Uint8Array(N); for (let j = 0; j < N; j++) cand[j] = dens[j] > 0.62 || sdens[j] > 0.55 ? 1 : 0;
+  const { lab, comps } = components(cand, w, h);
+  const m = new Float32Array(N), boxes = []; let faces = 0;
+  const minSide = Math.min(w, h);
+  for (const c of comps){
+    // cắt dần các hàng/cột mép thưa (phần "lan" sang chữ bên cạnh) → khung sát ảnh thật
+    const fr = (x0, y0, x1, y1) => { let s = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) s += lab[y * w + x] === c.id ? cont[y * w + x] : 0; return s / ((x1 - x0 + 1) * (y1 - y0 + 1)); };
+    for (let g = 0; g < 400 && c.x1 - c.x0 > 4 && c.y1 - c.y0 > 4; g++){
+      const e = [fr(c.x0, c.y0, c.x0, c.y1), fr(c.x1, c.y0, c.x1, c.y1), fr(c.x0, c.y0, c.x1, c.y0), fr(c.x0, c.y1, c.x1, c.y1)], mn = Math.min(...e);
+      if (mn >= 0.6) break;
+      const i = e.indexOf(mn); if (i === 0) c.x0++; else if (i === 1) c.x1--; else if (i === 2) c.y0++; else c.y1--;
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){ const j = y * w + x; if (lab[j] === c.id && (x < c.x0 || x > c.x1 || y < c.y0 || y > c.y1)) lab[j] = -1; }
+    c.area = 0; for (let y = c.y0; y <= c.y1; y++) for (let x = c.x0; x <= c.x1; x++) if (lab[y * w + x] === c.id) c.area++;
+    const bw = c.x1 - c.x0 + 1, bh = c.y1 - c.y0 + 1;
+    if (c.area < N * 0.006 || bw < minSide * 0.06 || bh < minSide * 0.06) continue;
+    const edge = c.x0 <= 1 || c.y0 <= 1 || c.x1 >= w - 2 || c.y1 >= h - 2;
+    if (edge && (bw > bh * 4 || bh > bw * 4)) continue; // dải bàn/nền sát mép ảnh (chưa cắt góc) – bỏ qua
+    if (c.area > N * 0.92) continue; // gần kín trang: không phải "ảnh dán trong giấy" (dùng chế độ Toàn trang)
+    let sk = 0, s1 = 0, s2 = 0;
+    for (let y = c.y0; y <= c.y1; y++) for (let x = c.x0; x <= c.x1; x++){ const j = y * w + x; if (lab[j] !== c.id) continue; sk += skin[j]; s1 += L[j]; s2 += L[j] * L[j]; }
+    const std = Math.sqrt(Math.max(0, s2 / c.area - (s1 / c.area) ** 2)), skinF = sk / c.area;
+    if (std < 18 && skinF < 0.08) continue; // khối màu phẳng (ô tô màu, thanh tiêu đề) – không phải ảnh
+    const face = skinF > 0.1 && sk > N * 0.002; if (face) faces++;
+    const fill = c.area / (bw * bh);
+    if (fill >= 0.5){ // ảnh chữ nhật (ảnh thẻ) → bảo vệ cả khung, kể cả chỗ cháy trắng bên trong
+      const ex = 1; boxes.push({ x0: Math.max(0, c.x0 - ex), y0: Math.max(0, c.y0 - ex), x1: Math.min(w - 1, c.x1 + ex), y1: Math.min(h - 1, c.y1 + ex), face });
+      const b = boxes[boxes.length - 1];
+      for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) m[y * w + x] = 1;
+    } else {
+      boxes.push({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1, face });
+      for (let y = c.y0; y <= c.y1; y++) for (let x = c.x0; x <= c.x1; x++) if (lab[y * w + x] === c.id) m[y * w + x] = 1;
+    }
+  }
+  // làm mềm mép mặt nạ (nới ra 1 chút rồi làm mờ) → ghép không lộ viền
+  let mm = boxSum(m, w, h, 1); for (let j = 0; j < N; j++) mm[j] = mm[j] > 0.05 ? 1 : 0;
+  mm = boxSum(boxSum(mm, w, h, 1), w, h, 1);
+  // màu giấy (để ảnh cùng tông trắng với trang) và mức cháy sáng có sẵn trong ảnh gốc
+  const pr = [], pg = [], pb = []; let inM = 0, clip = 0, hot = 0;
+  for (let i = 0, j = 0; j < N; i += 4, j++){
+    if (mm[j] < 0.02){ if ((j & 3) === 0){ pr.push(bg[i]); pg.push(bg[i + 1]); pb.push(bg[i + 2]); } continue; }
+    if (mm[j] > 0.5){ inM++; const mn = Math.min(d[i], d[i + 1], d[i + 2]); if (mn >= 248) clip++; if (L[j] >= 245) hot++; }
+  }
+  const med = a => a.length ? a.sort((x, y) => x - y)[a.length >> 1] : 245;
+  return { w, h, m: mm, boxes, faces, frac: inM / N, paper: [med(pr), med(pg), med(pb)], clip: inM ? clip / inM : 0, hot: inM ? hot / inM : 0 };
+}
+/* Phân tích cả trang khi ở chế độ chân dung / Toàn trang (mức cháy sáng của ảnh gốc) */
+function clipStats(src){
+  const k = Math.min(1, 320 / Math.max(src.width, src.height)), w = Math.max(8, Math.round(src.width * k)), h = Math.max(8, Math.round(src.height * k));
+  const d = g2d(resample(src, w, h)).getImageData(0, 0, w, h).data; let clip = 0, hot = 0, sk = 0;
+  for (let i = 0; i < d.length; i += 4){ const mn = Math.min(d[i], d[i + 1], d[i + 2]); if (mn >= 248) clip++; if (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2] >= 245) hot++; if (skinYCC(d[i], d[i + 1], d[i + 2])) sk++; }
+  const n = w * h; return { clip: clip / n, hot: hot / n, faces: sk > n * 0.04 ? 1 : 0, skinF: sk / n };
+}
+function photoInfo(p, c){
+  const key = [p.rot, JSON.stringify(p.corners), p.mode, p.protect].join('|');
+  if (p._ana && p._ana.key === key) return p._ana.A;
+  const A = p.mode === 'scan' && p.protect !== 'all' ? analyzePhoto(c) : clipStats(c);
+  p._ana = { key, A }; return A;
+}
+/* Đường cong tông an toàn cho ảnh: cân trắng theo giấy, nâng vùng tối, nén mềm vùng sáng (không cắt cụt) */
+function safeTone(d, paper, opts = {}){
+  const N = d.length, gains = paper ? paper.map(v => 250 / Math.max(120, v)) : [1, 1, 1];
+  let mx = 0; for (let i = 0; i < N; i += 16) for (let c = 0; c < 3; c++){ const v = d[i + c] * gains[c]; if (v > mx) mx = v; }
+  const xmax = Math.max(1, mx / 255);
+  const hot = opts.hot || 0, knee = hot > 0.05 ? 0.62 : hot > 0.015 ? 0.68 : 0.74, lift = opts.lift ?? 0.07, bwMode = !!opts.bw;
+  const kk = 1.8 + hot * 8, top = 1 - Math.exp(-kk * Math.max(1e-3, xmax - knee) / (1 - knee));
+  const S = 1024, lut = new Float32Array(S + 1);
+  for (let t = 0; t <= S; t++){
+    let x = t / S * xmax;
+    x = x + lift * Math.pow(Math.max(0, 1 - x / 0.45), 2) * Math.min(1, x / 0.04);       // nâng vùng tối (giữ đen sâu)
+    let y = x <= knee ? x : knee + (1 - knee) * (1 - Math.exp(-kk * (x - knee) / (1 - knee))) / top; // nén vùng sáng mềm
+    if (x > knee && xmax <= knee) y = x;
+    const sm = y * y * (3 - 2 * y); y = y + (sm - y) * 0.12;                              // tương phản nhẹ, tự nhiên
+    lut[t] = clamp(y, 0, 1) * 255;
+  }
+  const f = S / (255 * xmax);
+  for (let i = 0; i < N; i += 4){
+    let r = lut[Math.min(S, d[i] * gains[0] * f | 0)], g = lut[Math.min(S, d[i + 1] * gains[1] * f | 0)], b = lut[Math.min(S, d[i + 2] * gains[2] * f | 0)];
+    if (bwMode){ r = g = b = 0.299 * r + 0.587 * g + 0.114 * b; }
+    d[i] = r; d[i + 1] = g; d[i + 2] = b;
+  }
+}
+/* Thông số chỉnh tay "an toàn" cho vùng ảnh: không làm đậm chữ / trắng nền, giảm tương phản & độ nét */
+function safeAdj(adj){
+  const a = { ...adj }; a.k = 0; a.w = 0; a.c = Math.round((a.c || 0) * 0.5); a.s = Math.round(Math.min(a.s || 0, 60) * 0.5);
+  a.v = Math.round((a.v || 0) * 0.3); a.n = Math.max(a.n || 0, 14); return a;
+}
+/* Ghép vùng ảnh đã xử lý an toàn vào trang đã lọc theo mặt nạ mềm */
+function protectRegions(c, raw, A, p){
+  const W = c.width, H = c.height, sx = W / A.w, sy = H / A.h;
+  let x0 = A.w, y0 = A.h, x1 = -1, y1 = -1;
+  for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) if (A.m[y * A.w + x] > 0.01){ if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return;
+  const X0 = Math.max(0, Math.floor(x0 * sx) - 2), Y0 = Math.max(0, Math.floor(y0 * sy) - 2), X1 = Math.min(W, Math.ceil((x1 + 1) * sx) + 2), Y1 = Math.min(H, Math.ceil((y1 + 1) * sy) + 2), RW = X1 - X0, RH = Y1 - Y0;
+  const part = mk(RW, RH); g2d(part).drawImage(raw, X0, Y0, RW, RH, 0, 0, RW, RH);
+  const pc = g2d(part), pi = pc.getImageData(0, 0, RW, RH);
+  safeTone(pi.data, p.filter === 'original' ? null : A.paper, { hot: A.hot, bw: p.filter === 'bw', lift: p.filter === 'original' ? 0.03 : 0.07 });
+  pc.putImageData(pi, 0, 0);
+  applyAdjust(part, safeAdj(p.adj), 0.15, { skin: true });
+  // mặt nạ phóng to mượt tới kích thước thật
+  const mc = mk(A.w, A.h), mx = g2d(mc), md = mx.createImageData(A.w, A.h);
+  for (let j = 0; j < A.w * A.h; j++){ md.data[j * 4] = md.data[j * 4 + 1] = md.data[j * 4 + 2] = 255; md.data[j * 4 + 3] = A.m[j] * 255; }
+  mx.putImageData(md, 0, 0);
+  const big = mk(RW, RH), bx = g2d(big); bx.imageSmoothingQuality = 'high'; bx.drawImage(mc, -X0, -Y0, W, H); // mặt nạ đúng toạ độ trang
+  const M = bx.getImageData(0, 0, RW, RH).data, sd = g2d(part).getImageData(0, 0, RW, RH).data;
+  const ctx = g2d(c), ci = ctx.getImageData(X0, Y0, RW, RH), cd = ci.data;
+  for (let i = 0; i < cd.length; i += 4){
+    const a = M[i + 3] / 255; if (a <= 0) continue;
+    cd[i] += (sd[i] - cd[i]) * a; cd[i + 1] += (sd[i + 1] - cd[i + 1]) * a; cd[i + 2] += (sd[i + 2] - cd[i + 2]) * a;
+  }
+  ctx.putImageData(ci, X0, Y0);
+}
+
 /* --- Pipeline cho 1 trang --- */
-async function renderPage(p, maxDim){
+async function renderPage(p, maxDim, opt = {}){
   const bmp = await getBitmap(p);
   const needWarp = !isFull(p.corners);
   let c = rotatedCanvas(bmp, p.rot, needWarp ? Math.round(maxDim * 1.2) : maxDim);
   if (needWarp) c = warp(c, p.corners, maxDim);
+  if (opt.raw) return c;                               // ảnh gốc (đã xoay, cắt góc) – dùng cho So sánh Trước/Sau
+  const A = photoInfo(p, c); p._info = A;
   if (p.mode === 'scan'){
-    applyScanFilter(c, p.filter);
-    applyAdjust(c, p.adj, p.filter === 'magic' ? 0.6 : p.filter === 'bw' ? 0.3 : 0);
+    const prot = p.protect || 'auto';
+    if (prot === 'all'){                               // portrait-safe cả trang: không ngưỡng cứng
+      const ctx = g2d(c), im = ctx.getImageData(0, 0, c.width, c.height), bgc = estimateBg(c);
+      let r = [], g = [], b = []; for (let i = 0; i < bgc.length; i += 64){ r.push(bgc[i]); g.push(bgc[i + 1]); b.push(bgc[i + 2]); }
+      const med = a => a.sort((x, y) => x - y)[a.length >> 1];
+      safeTone(im.data, p.filter === 'original' ? null : [med(r), med(g), med(b)], { hot: A.hot, bw: p.filter === 'bw' }); ctx.putImageData(im, 0, 0);
+      const a2 = { ...p.adj, k: Math.round((p.adj.k || 0) * 0.5), w: 0 };
+      applyAdjust(c, a2, p.filter === 'original' ? 0 : 0.3, { skin: true });
+    } else {
+      // giữ bản gốc để xử lý riêng vùng ảnh/mặt người (kể cả bộ lọc Ảnh gốc: tránh "làm đậm chữ", "trắng nền" đè lên mặt)
+      const raw = prot === 'auto' && A.boxes && A.boxes.length ? (() => { const r = mk(c.width, c.height); r.getContext('2d').drawImage(c, 0, 0); return r; })() : null;
+      applyScanFilter(c, p.filter);
+      applyAdjust(c, p.adj, p.filter === 'magic' ? 0.6 : p.filter === 'bw' ? 0.3 : 0);
+      if (raw) protectRegions(c, raw, A, p);
+    }
   } else {
-    applyAdjust(c, p.adj, 0);
+    const ctx = g2d(c), im = ctx.getImageData(0, 0, c.width, c.height);
+    safeTone(im.data, null, { hot: A.hot, lift: 0.05 }); ctx.putImageData(im, 0, 0);
+    applyAdjust(c, p.adj, 0, { skin: true });
     if (p.bg === 'white') whitenBackground(c, p.tol);
   }
   return c;
@@ -1417,7 +1651,7 @@ function pageLayout(p, iw, ih, hasFooter){
     const m = portrait ? 20 : 0, k = (297 - 2 * m) / Math.max(iw, ih), w = iw * k, h = ih * k;
     return { pw: w + 2 * m, ph: h + 2 * m + fh, x: m, y: m, w, h, fh };
   }
-  const [pw, ph] = PAPERS[S.paper], m = portrait ? 25 : 6;
+  const [pw, ph] = PAPERS[S.paper], m = portrait ? 25 : S.margin ? 6 : 0;
   const aw = pw - 2 * m, ah = ph - 2 * m - fh;
   let k = Math.min(aw / iw, ah / ih); if (portrait) k *= p.psize / 100;
   const w = iw * k, h = ih * k;
@@ -1428,13 +1662,26 @@ function drawFooter(ctx, text, pwPx, yPx, hPx){
   ctx.font = `${Math.max(6, hPx * 0.4)}px "Segoe UI", Arial, sans-serif`;
   ctx.fillText(text, pwPx / 2, yPx + hPx / 2, pwPx * 0.92);
 }
-function composePaper(p, cv, maxPx, ft){
+/* Dấu chìm chéo, lặp lại, mờ (vẽ lên vùng ảnh) */
+function drawWatermark(x, text, X, Y, W, H){
+  text = (text || '').trim(); if (!text) return;
+  const fs = Math.max(10, Math.min(W, H) * 0.075);
+  x.save(); x.beginPath(); x.rect(X, Y, W, H); x.clip();
+  x.translate(X + W / 2, Y + H / 2); x.rotate(-Math.atan2(H, W) * 0.85);
+  x.font = `700 ${fs}px "Segoe UI", Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = 'rgba(200,30,30,0.16)'; x.strokeStyle = 'rgba(255,255,255,0.25)'; x.lineWidth = fs * 0.04;
+  const tw = x.measureText(text).width + fs * 2.5, D = Math.hypot(W, H);
+  for (let r = 0, yy = -D / 2; yy <= D / 2; r++, yy += fs * 3.2) for (let xx = -D / 2 - (r % 2 ? tw / 2 : 0); xx <= D / 2 + tw; xx += tw){ x.strokeText(text, xx, yy); x.fillText(text, xx, yy); }
+  x.restore();
+}
+function composePaper(p, cv, maxPx, ft, noMark){
   const L = pageLayout(p, cv.width, cv.height, !!ft);
   const k = Math.min(cv.width / L.w, maxPx / Math.max(L.pw, L.ph));
   const c = mk(L.pw * k, L.ph * k), x = c.getContext('2d');
   x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
   x.imageSmoothingQuality = 'high';
   x.drawImage(cv, L.x * k, L.y * k, L.w * k, L.h * k);
+  if (!noMark) drawWatermark(x, S.wm, L.x * k, L.y * k, L.w * k, L.h * k);
   if (ft) drawFooter(x, ft, c.width, (L.ph - L.fh) * k, L.fh * k);
   return { c, L };
 }
@@ -1546,6 +1793,8 @@ function syncControls(p){
   $$('#segFilter button').forEach(b => b.classList.toggle('on', b.dataset.filter === p.filter));
   $$('#segBg button').forEach(b => b.classList.toggle('on', b.dataset.bg === p.bg));
   $$('#segView button').forEach(b => b.classList.toggle('on', b.dataset.view === state.view));
+  $$('#segProt button').forEach(b => b.classList.toggle('on', b.dataset.prot === (p.protect || 'auto')));
+  $('#segProt').classList.toggle('hidden', p.mode !== 'scan');
   $('#segFilter').classList.toggle('hidden', p.mode !== 'scan');
   $('#segBg').classList.toggle('hidden', p.mode !== 'portrait');
   $('#cropTools').classList.toggle('hidden', state.view !== 'crop');
@@ -1564,9 +1813,25 @@ async function refreshEditor(){
   if (!p) return;
   const t = ++edToken;
   syncControls(p);
-  const isCrop = state.view === 'crop';
+  const isCrop = state.view === 'crop', isCmp = state.view === 'cmp';
   $('#cropCanvas').classList.toggle('hidden', !isCrop);
-  $('#resultWrap').classList.toggle('hidden', isCrop);
+  $('#resultWrap').classList.toggle('hidden', isCrop || isCmp);
+  $('#cmpWrap').classList.toggle('hidden', !isCmp);
+  if (isCrop) $('#stageWarn').classList.add('hidden');
+  if (isCmp){
+    $('#stageLoading').classList.remove('hidden');
+    await sleep(10); if (t !== edToken) return;
+    try {
+      const ft = footerTextFor(idxOf(p), state.pages.length);
+      const raw = await renderPage(p, 1600, { raw: true }); if (t !== edToken) return;
+      const cv = await renderPage(p, 1600); if (t !== edToken) return;
+      const a = composePaper(p, cv, 2000, ft).c, b = composePaper(p, raw, 2000, ft, true).c;
+      for (const [id, s] of [['#cmpAfter', a], ['#cmpBefore', b]]){ const e = $(id); e.width = s.width; e.height = s.height; e.getContext('2d').drawImage(s, 0, 0); }
+      cmpFit(); showPhotoNotes(p);
+    } catch(e){ console.error(e); toast('Lỗi xử lý ảnh: ' + e.message, 'err'); }
+    if (t === edToken) $('#stageLoading').classList.add('hidden');
+    return;
+  }
   if (isCrop){
     const key = p.id + ':' + p.rot;
     if (crop.key !== key){
@@ -1581,9 +1846,41 @@ async function refreshEditor(){
       const cv = await renderPage(p, 1600); if (t !== edToken) return;
       const { c } = composePaper(p, cv, 2400, footerTextFor(idxOf(p), state.pages.length));
       const rc = $('#resultCanvas'); rc.width = c.width; rc.height = c.height; rc.getContext('2d').drawImage(c, 0, 0);
+      showPhotoNotes(p);
     } catch(e){ console.error(e); toast('Lỗi xử lý ảnh: ' + e.message, 'err'); }
     if (t === edToken) $('#stageLoading').classList.add('hidden');
   }
+}
+/* Ghi chú trên khung xem: đã bảo vệ vùng ảnh/mặt người, cảnh báo ảnh gốc đã cháy sáng */
+function showPhotoNotes(p){
+  const A = p._info, el = $('#stageWarn'), out = [];
+  if (A){
+    const prot = p.protect || 'auto', n = A.boxes ? A.boxes.length : 0;
+    if (p.mode === 'scan' && prot === 'auto' && n) out.push(`<div class="ok">🛡 Đã bảo vệ ${n} vùng ảnh${A.faces ? ` (nhận ra ${A.faces > 1 ? A.faces + ' khuôn mặt' : 'khuôn mặt'})` : ''}: xử lý riêng, không cháy sáng, giữ sắc da — phần chữ vẫn lọc sạch như scan.</div>`);
+    else if (p.mode === 'scan' && prot === 'all') out.push('<div class="ok">🛡 Cả trang đang xử lý an toàn như ảnh chụp (không ngưỡng trắng-đen cứng).</div>');
+    else if (p.mode === 'scan' && prot === 'off' && n) out.push(`<div class="bad">⚠ Trang có ${n} vùng ảnh${A.faces ? '/mặt người' : ''} nhưng đang TẮT bảo vệ — mặt người dễ bị cháy sáng. Chọn "🛡 Bảo vệ mặt: Tự động".</div>`);
+    const clip = A.clip || 0;
+    if (clip > 0.03) out.push(`<div class="bad">⚠ Ảnh gốc đã bị cháy sáng sẵn khoảng <b>${Math.round(clip * 100)}%</b> ${p.mode === 'scan' && n ? 'vùng ảnh/mặt người' : 'diện tích'} (trắng tinh, mất chi tiết từ lúc chụp) — phần này không thể khôi phục 100%. Đã nén mềm vùng sáng để giữ tối đa chi tiết còn lại. Nên chụp lại: tắt đèn flash, không để đèn chiếu thẳng, nghiêng nhẹ thẻ để tránh lóa.</div>`);
+  }
+  if (p._notesHidden === JSON.stringify(out)) out.length = 0; // người dùng đã bấm đóng ghi chú này
+  el.innerHTML = out.join(''); el.classList.toggle('hidden', !out.length || state.view === 'crop');
+  el._key = JSON.stringify(out.length ? out : []); el._p = p;
+}
+$('#stageWarn').addEventListener('click', e => { const el = $('#stageWarn'); if (!e.target.closest('div div') && e.target === el) return; if (el._p) el._p._notesHidden = el._key; el.classList.add('hidden'); });
+$('#stageWarn').title = 'Bấm để ẩn ghi chú';
+/* Khung So sánh Trước / Sau: vừa khung xem, kéo thanh dọc */
+function cmpFit(){
+  const box = $('#cmpBox'), a = $('#cmpAfter'), st = $('#stage'); if (!a.width) return;
+  const k = Math.min((st.clientWidth - 40) / a.width, (st.clientHeight - 40) / a.height);
+  box.style.width = Math.round(a.width * k) + 'px'; box.style.height = Math.round(a.height * k) + 'px';
+}
+{
+  const box = $('#cmpBox'); let dn = false;
+  const set = e => { const r = box.getBoundingClientRect(); box.style.setProperty('--x', clamp((e.clientX - r.left) / r.width * 100, 0, 100) + '%'); };
+  box.addEventListener('pointerdown', e => { dn = true; box.setPointerCapture(e.pointerId); set(e); });
+  box.addEventListener('pointermove', e => { if (dn) set(e); });
+  box.addEventListener('pointerup', () => dn = false);
+  new ResizeObserver(() => { if (state.view === 'cmp') cmpFit(); }).observe($('#stage'));
 }
 let refreshTimer = null;
 function refreshSoon(ms = 160){ clearTimeout(refreshTimer); refreshTimer = setTimeout(refreshEditor, ms); }
@@ -1704,7 +2001,8 @@ async function exportPDF(){
     if (!blob){ hideBusy(); toast('Đã hủy xuất PDF'); return; }
     saveBlob(blob, name + '.pdf');
     hideBusy();
-    toast(`✔ Đã xuất "${name}.pdf" · ${n} trang · ${fmtSize(blob.size)}`, 'ok');
+    toast(`✔ Đã xuất "${name}.pdf" · ${n} trang · ${S.dpi} DPI · ${fmtSize(blob.size)}`, 'ok');
+    if (makeScanPdf.effDpi < S.dpi * 0.85) toast(`ℹ Ảnh gốc có trang chỉ đủ khoảng ${Math.round(makeScanPdf.effDpi)} DPI trên khổ giấy đã chọn (ảnh chụp nhỏ). Phần mềm không phóng to giả chi tiết — muốn nét hơn khi in hãy chụp gần hơn / độ phân giải cao hơn, hoặc chọn khổ "Tự vừa ảnh".`);
   } catch(e){ console.error(e); hideBusy(); toast('Lỗi khi tạo PDF: ' + e.message, 'err'); }
 }
 function saveBlob(blob, filename){
@@ -1713,15 +2011,34 @@ function saveBlob(blob, filename){
   setTimeout(() => URL.revokeObjectURL(url), 15000);
 }
 /* Tạo PDF từ các trang scan (dùng cho Xuất PDF và GỘP). Trả về null nếu bị hủy. */
+/* Kích thước ảnh (px) để trang đạt đúng DPI khi in ra khổ giấy đã chọn */
+function pageAspect(p){
+  let w = p.w, h = p.h; if (p.rot % 180){ const t = w; w = h; h = t; }
+  if (isFull(p.corners)) return [w, h];
+  const P = p.corners.map(([x, y]) => [x * w, y * h]), dd = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  return [(dd(P[0], P[1]) + dd(P[3], P[2])) / 2, (dd(P[0], P[3]) + dd(P[1], P[2])) / 2];
+}
+function dpiPx(p, ft, dpi = S.dpi){
+  const [iw, ih] = pageAspect(p), L = pageLayout(p, iw, ih, !!ft);
+  return Math.round(clamp(Math.max(L.w, L.h) / 25.4 * dpi, 400, 4800));
+}
+/* Ảnh cuối cùng của 1 trang để xuất: đúng DPI, khử nhiễu nhẹ trước khi nén (tránh bệt hạt), dấu chìm */
+async function renderExport(p, ft, dpi){
+  const cv = await renderPage(p, dpiPx(p, ft, dpi));
+  if (!(p.adj.n > 0)) applyAdjust(cv, { n: 10 }, 0);
+  if (S.wm.trim()) drawWatermark(cv.getContext('2d'), S.wm, 0, 0, cv.width, cv.height);
+  return cv;
+}
 async function makeScanPdf(name){
   const { jsPDF } = window.jspdf, Q = QUALITY[S.quality], n = state.pages.length;
   let doc = null;
   {
     for (let i = 0; i < n; i++){
       if (cancelExport) return null;
-      setBusy(i / n, `Đang xử lý trang ${i + 1}/${n}…`); await sleep(0);
-      const p = state.pages[i], cv = await renderPage(p, Q.max), ft = footerTextFor(i, n);
+      setBusy(i / n, `Đang xử lý trang ${i + 1}/${n} (${S.dpi} DPI)…`); await sleep(0);
+      const p = state.pages[i], ft = footerTextFor(i, n), cv = await renderExport(p, ft);
       const L = pageLayout(p, cv.width, cv.height, !!ft), orient = L.pw > L.ph ? 'l' : 'p';
+      makeScanPdf.effDpi = Math.min(i ? makeScanPdf.effDpi : 1e9, cv.width / (L.w / 25.4));
       if (!doc) doc = new jsPDF({ orientation: orient, unit: 'mm', format: [L.pw, L.ph], compress: true });
       else doc.addPage([L.pw, L.ph], orient);
       doc.addImage(cv.toDataURL('image/jpeg', Q.jpg), 'JPEG', L.x, L.y, L.w, L.h, undefined, 'NONE');
@@ -1735,6 +2052,58 @@ async function makeScanPdf(name){
     doc.setProperties({ title: name, creator: 'Ảnh → PDF Scan (offline)' });
     return doc.output('blob');
   }
+}
+
+/* ---- Xuất ảnh sạch (PNG/JPG đúng DPI). Nhiều trang → .zip ---- */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (u8, c = 0xFFFFFFFF) => { for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+/* Ghi DPI vào file để in đúng kích thước (JPEG: JFIF density, PNG: khối pHYs) */
+function setDpi(u8, type, dpi){
+  if (type === 'jpg'){
+    if (u8[2] === 0xFF && u8[3] === 0xE0 && u8[6] === 0x4A && u8[7] === 0x46){ u8[13] = 1; u8[14] = dpi >> 8; u8[15] = dpi & 255; u8[16] = dpi >> 8; u8[17] = dpi & 255; }
+    return u8;
+  }
+  const ppm = Math.round(dpi / 0.0254), ch = new Uint8Array(21), dv = new DataView(ch.buffer);
+  dv.setUint32(0, 9); ch.set([0x70, 0x48, 0x59, 0x73], 4); dv.setUint32(8, ppm); dv.setUint32(12, ppm); ch[16] = 1;
+  dv.setUint32(17, crc32(ch.subarray(4, 17)));
+  const at = 8 + 25; // sau chữ ký PNG + khối IHDR
+  const out = new Uint8Array(u8.length + 21); out.set(u8.subarray(0, at)); out.set(ch, at); out.set(u8.subarray(at), at + 21); return out;
+}
+function makeZip(files){ // [{name, data:Uint8Array}] – lưu không nén (ảnh đã nén sẵn)
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  const d = new Date(), dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)), dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate());
+  for (const f of files){
+    const nm = enc.encode(f.name), crc = crc32(f.data), h = new Uint8Array(30 + nm.length), v = new DataView(h.buffer);
+    v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); v.setUint16(6, 0x0800, true); v.setUint16(8, 0, true); v.setUint16(10, dt, true); v.setUint16(12, dd, true);
+    v.setUint32(14, crc, true); v.setUint32(18, f.data.length, true); v.setUint32(22, f.data.length, true); v.setUint16(26, nm.length, true); h.set(nm, 30);
+    const c = new Uint8Array(46 + nm.length), w = new DataView(c.buffer);
+    w.setUint32(0, 0x02014b50, true); w.setUint16(4, 20, true); w.setUint16(6, 20, true); w.setUint16(8, 0x0800, true); w.setUint16(12, dt, true); w.setUint16(14, dd, true);
+    w.setUint32(16, crc, true); w.setUint32(20, f.data.length, true); w.setUint32(24, f.data.length, true); w.setUint16(28, nm.length, true); w.setUint32(42, off, true); c.set(nm, 46);
+    parts.push(h, f.data); cen.push(c); off += h.length + f.data.length;
+  }
+  const cs = cen.reduce((s, c) => s + c.length, 0), e = new Uint8Array(22), ev = new DataView(e.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true); ev.setUint32(12, cs, true); ev.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, e], { type: 'application/zip' });
+}
+async function exportImages(){
+  const n = state.pages.length; if (!n){ toast('Chưa có trang nào', 'err'); return; }
+  const name = (($('#inName').value || '').trim() || defaultName()).replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, '_');
+  const fmt = S.fmt === 'png' ? 'png' : 'jpg', mime = fmt === 'png' ? 'image/png' : 'image/jpeg';
+  showBusy(`Đang xuất ảnh ${fmt.toUpperCase()} · ${S.dpi} DPI…`); cancelExport = false; $('#busyCancel').classList.remove('hidden');
+  try {
+    const files = [];
+    for (let i = 0; i < n; i++){
+      if (cancelExport){ hideBusy(); toast('Đã hủy'); return; }
+      setBusy(i / n, `Trang ${i + 1}/${n}…`); await sleep(0);
+      const cv = await renderExport(state.pages[i], '');
+      const blob = await canvasToBlob(cv, mime, fmt === 'jpg' ? Math.max(0.9, QUALITY[S.quality].jpg) : undefined);
+      files.push({ name: `${name}${n > 1 ? '_trang' + String(i + 1).padStart(2, '0') : ''}.${fmt}`, data: setDpi(new Uint8Array(await blob.arrayBuffer()), fmt, S.dpi), px: cv.width + '×' + cv.height });
+    }
+    setBusy(1, 'Đang ghi file…'); await sleep(0);
+    const out = n > 1 ? makeZip(files) : new Blob([files[0].data], { type: mime });
+    saveBlob(out, n > 1 ? name + '_anh.zip' : files[0].name); hideBusy();
+    toast(`✔ Đã xuất ${n} ảnh ${fmt.toUpperCase()} ${S.dpi} DPI${n > 1 ? ' (gói .zip)' : ` · ${files[0].px} px`} · ${fmtSize(out.size)}`, 'ok');
+  } catch(e){ console.error(e); hideBusy(); toast('Lỗi khi xuất ảnh: ' + e.message, 'err'); }
 }
 
 /* Hộp tiến trình */
@@ -1814,6 +2183,7 @@ $('#segMode').addEventListener('click', async e => {
   setMode(p, b.dataset.mode); updateCard(p); pageChanged(p, 0);
 });
 $('#segFilter').addEventListener('click', e => { const b = e.target.closest('button'); const p = cur(); if (!b || !p) return; p.filter = b.dataset.filter; pageChanged(p, 0); });
+$('#segProt').addEventListener('click', e => { const b = e.target.closest('button'); const p = cur(); if (!b || !p) return; p.protect = b.dataset.prot; pageChanged(p, 0); });
 $('#segBg').addEventListener('click', e => { const b = e.target.closest('button'); const p = cur(); if (!b || !p) return; p.bg = b.dataset.bg; pageChanged(p, 0); });
 $('#segView').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.view = b.dataset.view; refreshEditor(); });
 $('#btnRotL').addEventListener('click', () => cur() && rotatePage(cur(), -1));
@@ -1828,7 +2198,7 @@ $('#btnAuto').addEventListener('click', async () => {
 });
 $('#btnModeAll').addEventListener('click', () => {
   const p = cur(); if (!p) return;
-  state.pages.forEach(q => { if (q === p) return; setMode(q, p.mode); q.filter = p.filter; q.bg = p.bg; q.tol = p.tol; q.psize = p.psize; });
+  state.pages.forEach(q => { if (q === p) return; setMode(q, p.mode); q.filter = p.filter; q.protect = p.protect; q.bg = p.bg; q.tol = p.tol; q.psize = p.psize; });
   renderList(); queueAllThumbs();
   toast(`Đã áp dụng "${p.mode === 'scan' ? 'Giấy tờ – ' + { magic: 'Magic Color', bw: 'Đen trắng', original: 'Ảnh gốc' }[p.filter] : 'Chân dung'}" cho ${state.pages.length} trang`, 'ok');
 });
@@ -1869,7 +2239,17 @@ function syncExportUI(){
   $$('#segQuality button').forEach(b => b.classList.toggle('on', b.dataset.quality === S.quality));
   $('#qualityHint').textContent = QUALITY[S.quality].hint;
   $('#inFooter').value = S.footer; $('#chkNum').checked = S.pageNum;
+  $$('#segDpi button').forEach(b => b.classList.toggle('on', +b.dataset.dpi === +S.dpi));
+  $$('#segImgFmt button').forEach(b => b.classList.toggle('on', b.dataset.fmt === S.fmt));
+  $('#chkMargin').checked = S.margin; $('#inWm').value = S.wm;
+  const a4 = Math.round(297 / 25.4 * S.dpi);
+  $('#dpiHint').textContent = { 150: `Nhẹ, đủ đọc màn hình (A4 ≈ ${a4} px chiều dài).`, 200: `Chuẩn lưu hồ sơ, in A4 rõ chữ (A4 ≈ ${a4} px). Khuyên dùng.`, 300: `In sắc nét, giữ chi tiết ảnh thẻ/mặt người, OCR tốt nhất (A4 ≈ ${a4} px) – file nặng hơn.` }[S.dpi] || '';
 }
+$('#segDpi').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.dpi = +b.dataset.dpi; saveSettings(); syncExportUI(); });
+$('#segImgFmt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.fmt = b.dataset.fmt; saveSettings(); syncExportUI(); });
+$('#chkMargin').addEventListener('change', e => { S.margin = e.target.checked; saveSettings(); queueAllThumbs(); refreshSoon(0); });
+$('#inWm').addEventListener('input', e => { S.wm = e.target.value; saveSettings(); queueAllThumbs(); refreshSoon(400); });
+$('#btnImg').addEventListener('click', exportImages);
 $('#segPaper').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.paper = b.dataset.paper; saveSettings(); syncExportUI(); queueAllThumbs(); refreshSoon(0); });
 $('#segQuality').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.quality = b.dataset.quality; saveSettings(); syncExportUI(); });
 $('#inFooter').addEventListener('input', e => { S.footer = e.target.value; saveSettings(); queueAllThumbs(); refreshSoon(400); });
@@ -1958,7 +2338,7 @@ async function exportWord(){
       setBusy(i / n, `Đang xử lý trang ${i + 1}/${n}…`); await sleep(0);
       if (i > 0) blocks.push({ type: 'br' });
       const hasPdfText = preferPdf && p.pdfText && p.pdfText.join('').length > 20;
-      const cv = (mode !== 'text' || !hasPdfText) ? await renderPage(p, mode === 'text' ? 2200 : Math.max(Q.max, 2000)) : null;
+      const cv = (mode !== 'text' || !hasPdfText) ? await renderPage(p, mode === 'text' ? 2200 : Math.max(dpiPx(p, ''), 2000)) : null;
       if (mode !== 'text') blocks.push({ type: 'img', blob: await canvasToBlob(cv, 'image/jpeg', Q.jpg), w: cv.width, h: cv.height });
       if (mode !== 'image'){
         let paras;
@@ -2708,7 +3088,7 @@ document.addEventListener('mousedown', e => { const m = $('#edHistMenu'); if (m 
 
 /* ---- Lịch sử màn hình chính (Ảnh → PDF): thêm/xóa/đổi thứ tự trang, xoay, cắt 4 góc, chế độ, bộ lọc, chỉnh tay ---- */
 const cl2 = a => a ? a.map(q => [...q]) : a;
-const pageState = p => ({ rot: p.rot, mode: p.mode, filter: p.filter, corners: cl2(p.corners), _scan: cl2(p._scan), _port: cl2(p._port), adj: { ...p.adj }, bg: p.bg, tol: p.tol, psize: p.psize });
+const pageState = p => ({ rot: p.rot, mode: p.mode, filter: p.filter, corners: cl2(p.corners), _scan: cl2(p._scan), _port: cl2(p._port), adj: { ...p.adj }, protect: p.protect, bg: p.bg, tol: p.tol, psize: p.psize });
 $('#btnAdd').insertAdjacentHTML('beforebegin', `<span class="hist-pair" title="Hoàn tác / Làm lại cho các trang ảnh">${histBtns('mh')}</span>`);
 $('#mgClose').insertAdjacentHTML('beforebegin', `<span class="hist-pair" style="margin-left:auto">${histBtns('mg')}</span>`);
 var MAIN_H = new History({
@@ -2743,6 +3123,7 @@ var MAIN_H = new History({
     if (x.rot !== y.rot) return pre + 'xoay';
     if (x.mode !== y.mode) return pre + (y.mode === 'scan' ? 'chế độ Giấy tờ' : 'chế độ Chân dung');
     if (x.filter !== y.filter) return pre + 'bộ lọc ' + ({ magic: 'Magic Color', bw: 'Đen trắng', original: 'Ảnh gốc' }[y.filter] || y.filter);
+    if (x.protect !== y.protect) return pre + 'bảo vệ mặt ' + ({ auto: 'Tự động', all: 'Cả trang', off: 'Tắt' }[y.protect] || '');
     if (JSON.stringify(x.corners) !== JSON.stringify(y.corners)) return pre + 'cắt 4 góc';
     const ak = ADJ.filter(([k]) => k && (x.adj[k] || 0) !== (y.adj[k] || 0));
     if (ak.length > 2) return pre + 'chỉnh tay (' + ak.length + ' mục)';

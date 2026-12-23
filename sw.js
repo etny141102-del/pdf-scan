@@ -1,6 +1,6 @@
 /* Service worker: cho phép cài ứng dụng và dùng khi mất mạng.
    Khi sửa index.html, tăng VERSION để máy người dùng nhận bản mới. */
-const VERSION = 'v17';
+const VERSION = 'v18';
 const CACHE = 'pdfscan-' + VERSION;
 const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 const LIBS = [
