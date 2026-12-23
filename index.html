@@ -146,6 +146,12 @@ body{display:flex;flex-direction:column;height:100vh}
 .field:last-child{margin-bottom:0}
 .field label.lb{display:flex;justify-content:space-between;font-size:12.5px;color:#475569;margin-bottom:5px;font-weight:600}
 .field label.lb output{font-weight:700;color:var(--pri);font-variant-numeric:tabular-nums}
+.field label.lb{align-items:center}
+.num-wrap{display:inline-flex;align-items:center;gap:2px;font-style:normal}
+.num-wrap i{font-style:normal;font-weight:700;color:var(--pri)}
+input.num{width:58px;padding:2px 4px 2px 6px;border:1px solid var(--line);border-radius:7px;font-weight:700;font-size:12.5px;font-family:inherit;color:var(--pri);text-align:right;background:#f8fafc;font-variant-numeric:tabular-nums}
+input.num:hover{border-color:#93c5fd;background:#fff}
+input.num:focus{outline:none;border-color:var(--pri);background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,.15)}
 input[type=range]{width:100%;accent-color:var(--pri)}
 input[type=text]{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;outline:none}
 input[type=text]:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
@@ -459,7 +465,7 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
         <div class="sub-hint">Tăng nếu nền còn sót, giảm nếu ăn vào người. Hiệu quả nhất với phông nền trơn.</div>
       </div>
       <div class="field">
-        <label class="lb">Kích thước ảnh trên trang <output id="vPs">70%</output></label>
+        <label class="lb">Kích thước ảnh trên trang <output id="vPs">70</output></label>
         <input type="range" id="sPs" min="30" max="100" value="70">
       </div>
     </section>
@@ -1800,9 +1806,9 @@ function syncControls(p){
   $('#cropTools').classList.toggle('hidden', state.view !== 'crop');
   $('#btnAuto').classList.toggle('hidden', p.mode !== 'scan');
   $('#portraitCard').classList.toggle('disabled-card', p.mode !== 'portrait');
-  ADJ.forEach(([k]) => { if (!k) return; const v = p.adj[k] || 0; $('#adj_' + k).value = v; $('#adjv_' + k).textContent = v; });
-  $('#sTol').value = p.tol; $('#vTol').textContent = p.tol;
-  $('#sPs').value = p.psize; $('#vPs').textContent = p.psize + '%';
+  ADJ.forEach(([k]) => { if (!k) return; const v = p.adj[k] || 0; $('#adj_' + k).value = v; $('#adjv_' + k).value = v; });
+  $('#sTol').value = p.tol; $('#vTol').value = p.tol;
+  $('#sPs').value = p.psize; $('#vPs').value = p.psize;
   const i = idxOf(p) + 1;
   $('#stageHint').innerHTML = state.view === 'crop'
     ? `Trang ${i}: kéo 4 chấm tròn vào đúng 4 góc tờ giấy. Kính lúp hiện ra khi kéo để căn chính xác.`
@@ -2210,7 +2216,7 @@ $('#adjFields').innerHTML = ADJ.map(([k, name, min, max, hint]) => !k ? `<div cl
   + `<input type="range" id="adj_${k}" min="${min}" max="${max}" value="0" title="Bấm đúp để về 0">${hint ? `<div class="sub-hint">${hint}</div>` : ''}</div>`).join('');
 ADJ.forEach(([k]) => {
   if (!k) return; const el = $('#adj_' + k);
-  el.addEventListener('input', () => { const p = cur(); if (!p) return; p.adj[k] = +el.value; $('#adjv_' + k).textContent = el.value; pageChanged(p); });
+  el.addEventListener('input', () => { const p = cur(); if (!p) return; p.adj[k] = +el.value; pageChanged(p); });
   el.addEventListener('dblclick', () => { el.value = 0; el.dispatchEvent(new Event('input')); });
 });
 $('#btnAdjReset').addEventListener('click', () => { const p = cur(); if (!p) return; p.adj = ADJ0(); syncControls(p); pageChanged(p, 0); });
@@ -2230,8 +2236,29 @@ $('#btnAdjAuto').addEventListener('click', async () => {
   } catch(e){ console.error(e); toast('Không phân tích được ảnh', 'err'); }
   finally { b.disabled = false; b.textContent = '✨ Tự động làm rõ & nét'; }
 });
-$('#sTol').addEventListener('input', e => { const p = cur(); if (!p) return; p.tol = +e.target.value; $('#vTol').textContent = p.tol; if (p.bg === 'white') pageChanged(p, 250); });
-$('#sPs').addEventListener('input', e => { const p = cur(); if (!p) return; p.psize = +e.target.value; $('#vPs').textContent = p.psize + '%'; pageChanged(p); });
+$('#sTol').addEventListener('input', e => { const p = cur(); if (!p) return; p.tol = +e.target.value; if (p.bg === 'white') pageChanged(p, 250); });
+$('#sPs').addEventListener('input', e => { const p = cur(); if (!p) return; p.psize = +e.target.value; pageChanged(p); });
+/* Ô nhập số cạnh mỗi thanh trượt: gõ số (Enter), lăn chuột hoặc ↑ ↓ để tăng giảm từng đơn vị */
+function attachNum(range, outId, suffix){
+  const out = $('#' + outId), inp = document.createElement('input');
+  Object.assign(inp, { type: 'number', className: 'num', id: outId, min: range.min, max: range.max, step: range.step || 1, value: range.value, title: `Gõ số từ ${range.min} đến ${range.max} rồi Enter · ↑ ↓ để tăng/giảm` });
+  const wrap = document.createElement('span'); wrap.className = 'num-wrap'; wrap.append(inp);
+  if (suffix){ const s = document.createElement('i'); s.textContent = suffix; wrap.append(s); }
+  out.replaceWith(wrap);
+  range.addEventListener('input', () => { if (document.activeElement !== inp) inp.value = range.value; });
+  const apply = () => {
+    if (inp.value === '' || inp.value === '-') return;
+    const v = clamp(Math.round(+inp.value), +range.min, +range.max); if (isNaN(v)) return;
+    if (+range.value !== v){ range.value = v; range.dispatchEvent(new Event('input')); }
+  };
+  inp.addEventListener('input', apply);
+  inp.addEventListener('change', () => { apply(); inp.value = range.value; });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape'){ if (e.key === 'Escape') inp.value = range.value; inp.blur(); } e.stopPropagation(); });
+  inp.addEventListener('focus', () => inp.select());
+  inp.addEventListener('wheel', e => { if (document.activeElement !== inp) return; e.preventDefault(); inp.value = clamp(+inp.value + (e.deltaY < 0 ? 1 : -1), +range.min, +range.max); apply(); }, { passive: false });
+}
+ADJ.forEach(([k]) => { if (k) attachNum($('#adj_' + k), 'adjv_' + k); });
+attachNum($('#sTol'), 'vTol'); attachNum($('#sPs'), 'vPs', '%');
 
 // Cài đặt xuất
 function syncExportUI(){
