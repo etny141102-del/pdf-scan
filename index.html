@@ -324,6 +324,10 @@ input[type=text]:focus{border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in
 .ed-ocr-btn{position:absolute;right:10px;top:10px;z-index:3;border:0;border-radius:9px;padding:8px 14px;font-weight:700;background:var(--pri);color:#fff;box-shadow:0 4px 14px color-mix(in srgb,var(--pri) 35%,transparent);cursor:pointer}
 .ed-ocr-btn.done{background:var(--card);color:var(--pri);border:1px solid var(--pri);box-shadow:none;padding:5px 10px;font-weight:600;font-size:calc(12px*var(--fz))}
 .tbox.scan:not(.on){box-shadow:0 0 0 1px rgba(245,158,11,.55)}
+.tbox.scan.low:not(.on){box-shadow:0 0 0 1.5px rgba(220,38,38,.8)}
+.ed-layer.region,.ed-layer.region .tbox{cursor:crosshair}
+.ed-layer.region .tbox{pointer-events:none}
+.ed-band{position:absolute;z-index:4;border:1.5px dashed var(--pri);background:color-mix(in srgb,var(--pri) 12%,transparent);pointer-events:none}
 .ed-foot{padding:8px 16px;border-top:1px solid var(--line);background:var(--card)}
 @media (max-width:820px){.tool-body{grid-template-columns:1fr;grid-template-rows:1fr auto}}
 .opt-list{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
@@ -626,6 +630,11 @@ html[data-bsz] input[type=range]::-webkit-slider-thumb{transform:scale(var(--bsz
 .pt-res td:first-child{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pt-row{display:flex;gap:8px;align-items:center}
 .pt-row>*{flex:1;min-width:0}
+.pt-row:has(>.field){align-items:flex-end;gap:12px;margin-bottom:14px}
+.pt-row>.field{margin:0}
+.pt-row>.field .lb{white-space:nowrap}
+.pt-row>.field .num{width:100%}
+#edOcrLang{width:auto;max-width:230px}
 .page-list:empty{flex:0 0 auto;padding:0}
 .page-list:empty+.side-guide{flex:1;overflow:auto}
 .big-drop .bd-types{font-size:calc(12px*var(--fz));margin-top:10px}
@@ -1459,7 +1468,7 @@ input[type=range]::-moz-range-progress{height:6px;background:var(--ink)}
     </div>
     <div class="ed-bar" id="edBar">
       <span class="ed-hint" id="edHint">Bấm vào chữ bất kỳ trên trang để sửa.</span>
-      <span class="ed-scan hidden" id="edScanBox">📷 <b id="edScanN"></b> trang scan · Ngôn ngữ
+      <span class="ed-scan hidden" id="edScanBox"><span class="scan-n">📷 <b id="edScanN"></b> trang cần nhận dạng · </span>Ngôn ngữ
         <select id="edOcrLang">
           <option value="vie+eng">Việt + Anh</option>
           <option value="khm+vie+eng">Khmer + Việt + Anh</option>
@@ -1476,7 +1485,8 @@ input[type=range]::-moz-range-progress{height:6px;background:var(--ink)}
           <option value="ara+eng">Ả Rập + Anh</option>
           <option value="custom">Khác… (nhập mã)</option>
         </select>
-        <button class="btn sm primary" id="edOcrAll">🔍 Nhận dạng chữ trang scan</button>
+        <button class="btn sm primary" id="edOcrAll" title="Đọc chữ trong ảnh, trang scan, chữ dạng nét vẽ">🔍 Nhận dạng chữ</button>
+        <button class="btn sm" id="edOcrBox" title="Kéo chuột khoanh vùng chữ còn sót hoặc đọc sai để đọc lại riêng vùng đó">⬚ Nhận dạng vùng</button>
       </span>
       <div class="ed-tools hidden" id="edTools">
         <label>Font <select id="edFont"></select></label>
@@ -1590,6 +1600,7 @@ const LIBS = {
     'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
     'https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js' ] }
 };
+const PDFJS_RES = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/'; // bảng mã Trung/Nhật/Hàn và font chuẩn không nhúng
 const PDF_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const libPromises = {};
 function loadScript(src){
@@ -4871,11 +4882,38 @@ function parsePdfFont(raw, f){
   const bold = /bold|black|heavy|demi/i.test(ps) || !!(f && (f.bold || f.black));
   const italic = /italic|oblique|it$/i.test(style) || /italic|oblique/i.test(base) || !!(f && f.italic);
   base = base.replace(/(Bold|Italic|Oblique)+$/i, '');
+  // Font tiếng Việt đời cũ: mã TCVN3 (.VnTime…) và VNI (VNI-Times…) → đổi sang Unicode để đọc và sửa được
+  const enc = /^\.?Vn[A-Z]/.test(ps) ? 'tcvn3' : /^VNI[-_ ]/i.test(ps) ? 'vni' : '', up = enc === 'tcvn3' && /H$/.test(base);
+  if (enc) base = /arial|helve|univers|avant|swiss|tahoma/i.test(ps) ? 'Arial' : 'TimesNewRoman';
   const generic = !base || /^(F\d+|T\d+|TT\d+|C\d+_\d+|Font\d*|Unnamed.*|g_d\d.*)$/i.test(base);
   const fam = generic ? '' : (STD_FONTS[nrm(base)] || base.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').trim());
   const cls = (f && f.isMonospace) || /courier|mono|consol/i.test(ps) ? 'mono'
     : (f && f.isSerifFont) || /times|roman|serif|georgia|cambria|garamond|book|minion|palatino|century|vni-times/i.test(ps) ? 'serif' : 'sans';
-  return { ps, fam, bold, italic, cls };
+  return { ps, fam, bold, italic, cls, enc, up };
+}
+const VN_TCVN = (() => {
+  const a = 'µ¸¶·¹¨»¾¼½Æ©ÇÊÈÉË®ÌÐÎÏÑªÒÕÓÔÖ×ÝØÜÞßãáâä«åèæçé¬êíëìîïóñòô­õøö÷ùúýûüþ¡¢§£¤¥¦', b = 'àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵĂÂĐÊÔƠƯ';
+  const m = new Map(); [...a].forEach((c, i) => m.set(c, [...b][i])); m.set('\u03BC', 'à'); for (const c of '\u2219\u22C5\uA78F\u2022') m.set(c, 'ã'); return m;
+})();
+const VN_VNI = (() => {
+  const m = new Map(), T = { 'ø': '\u0300', 'ù': '\u0301', 'û': '\u0309', 'õ': '\u0303', 'ï': '\u0323' };
+  const put = (k, base, mark) => { m.set(k, (base + mark).normalize('NFC')); };
+  for (const [v, circ] of [['a', 1], ['e', 1], ['o', 1], ['u', 0], ['y', 0], ['ô', 0], ['ö', 0]]){ // ô = ơ, ö = ư trong VNI
+    const base = v === 'ô' ? 'ơ' : v === 'ö' ? 'ư' : v;
+    for (const [k, mk1] of Object.entries(T)){ put(v + k, base, mk1); put(v.toUpperCase() + k.toUpperCase(), base.toUpperCase(), mk1); }
+    if (circ) for (const [k, mk1] of Object.entries({ 'â': '', 'à': '\u0300', 'á': '\u0301', 'å': '\u0309', 'ã': '\u0303', 'ä': '\u0323' })){ put(v + k, v, '\u0302' + mk1); put(v.toUpperCase() + k.toUpperCase(), v.toUpperCase(), '\u0302' + mk1); }
+  }
+  for (const [k, mk1] of Object.entries({ 'ê': '', 'è': '\u0300', 'é': '\u0301', 'ú': '\u0309', 'ü': '\u0303', 'ë': '\u0323' })){ put('a' + k, 'a', '\u0306' + mk1); put('A' + k.toUpperCase(), 'A', '\u0306' + mk1); }
+  for (const [k, v] of Object.entries({ 'ñ': 'đ', 'Ñ': 'Đ', 'ô': 'ơ', 'Ô': 'Ơ', 'ö': 'ư', 'Ö': 'Ư', 'æ': 'ỉ', 'Æ': 'Ỉ', 'ó': 'ĩ', 'Ó': 'Ĩ', 'ò': 'ị', 'Ò': 'Ị', 'î': 'ỵ', 'Î': 'Ỵ' })) m.set(k, v);
+  return m;
+})();
+/* Chữ mã VNI / TCVN3 → Unicode. File đã có sẵn Unicode đúng thì giữ nguyên */
+function vnDecode(s, enc, up){
+  if (/[\u01A0-\u01B0\u1EA0-\u1EF9]/.test(s)) return s;
+  let o = '';
+  if (enc === 'tcvn3') for (const c of s) o += VN_TCVN.get(c) || c;
+  else for (let i = 0; i < s.length; i++){ const two = VN_VNI.get(s.substr(i, 2)); if (two && s.length > i + 1){ o += two; i++; } else o += VN_VNI.get(s[i]) || s[i]; }
+  return up ? o.toLocaleUpperCase('vi') : o;
 }
 function edRegFont(info){
   const key = info.fam || (info.cls === 'serif' ? 'Noto Serif' : 'Noto Sans');
@@ -4915,7 +4953,7 @@ function edReset(){
   if (ED.obs) ED.obs.disconnect();
   if (ED.pdf) ED.pdf.destroy();
   Object.assign(ED, { pdf: null, bytes: null, name: '', pages: [], sel: null, adding: false, last: null, shapeSel: null, drawTool: null, drag: null });
-  ED.runs.clear(); ED.fonts.clear(); ED.shapes.clear();
+  ED.runs.clear(); ED.fonts.clear(); ED.shapes.clear(); ED.region = false; $('#edOcrBox').classList.remove('primary');
   if ($('#edShapeTools')){ $('#edShapeTools').classList.add('hidden'); $('#edDrawBtn').classList.remove('primary'); }
   if ($('#edPenBar')){ $('#edPenBar').classList.add('hidden'); $('#edPenBtn').classList.remove('primary'); }
   ED.fonts.set('Noto Serif', { cls: 'serif', fallback: true, inFile: false });
@@ -4935,7 +4973,7 @@ async function edOpen(f){
     if (!(await ensurePdfjs())) throw new Error('Không tải được thư viện đọc PDF (cần mạng lần đầu).');
     const bytes = new Uint8Array(await f.arrayBuffer());
     let pdf;
-    try { pdf = await window.pdfjsLib.getDocument({ data: bytes.slice() }).promise; }
+    try { pdf = await window.pdfjsLib.getDocument({ data: bytes.slice(), cMapUrl: PDFJS_RES + 'cmaps/', cMapPacked: true, standardFontDataUrl: PDFJS_RES + 'standard_fonts/' }).promise; }
     catch(e){ throw new Error(e && e.name === 'PasswordException' ? 'File PDF có mật khẩu, hãy gỡ mật khẩu trước.' : 'File PDF bị lỗi hoặc không hỗ trợ.'); }
     edReset();
     Object.assign(ED, { pdf, bytes, name: f.name || 'file.pdf' });
@@ -4952,9 +4990,18 @@ async function edOpen(f){
       el.querySelector('.ed-rot').addEventListener('mousedown', e => e.stopPropagation());
       ED.pages.push(P); $('#edPages').appendChild(el); ED.obs.observe(el);
     }
-    $('#edEmpty').classList.add('hidden'); $('#edSave').disabled = false; edCount();
+    $('#edEmpty').classList.add('hidden'); $('#edSave').disabled = false; edCount(); edScanUI();
     hideBusy();
+    edAutoOcr(pdf);
   } catch(e){ console.error(e); hideBusy(); toast(e.message, 'err'); }
+}
+/* Vừa mở file: xem các trang đầu, trang nào chưa đọc được chữ thì tự nhận dạng luôn (nhiều trang thì chờ người dùng bấm) */
+async function edAutoOcr(pdf){
+  for (const P of ED.pages.slice(0, 12)){ await edRenderPage(P); if (ED.pdf !== pdf) return; }
+  const need = ED.pages.filter(P => P.scan && !P.ocr);
+  if (!need.length) return;
+  if (need.length <= 5 && ED.pages.length <= 12) await edOcrPages(need, true);
+  else toast(`File có nhiều trang scan. Bấm "Nhận dạng chữ" ở thanh trên để đọc tất cả, hoặc bấm nút trên từng trang.`);
 }
 function edSizePage(P){
   const v1 = P.page.getViewport({ scale: 1, rotation: P.rot }), scale = Math.min(2.2, ED.avail / v1.width);
@@ -4999,8 +5046,8 @@ function edRenderPage(P){
         P.built = true;
         const tc = await P.page.getTextContent();
         for (const r of edBuildRuns(tc, P)){ ED.runs.set(r.id, r); P.layer.appendChild(edMakeBox(r)); }
-        // Trang gần như không có chữ thật → trang scan (ảnh): cho phép nhận dạng chữ
-        if (tc.items.reduce((s, i) => s + i.str.trim().length, 0) < 15) edMarkScan(P);
+        // Còn chữ nhìn thấy mà chưa sửa được (scan, scan kèm chữ thật, chữ dạng nét vẽ, lỗi mã) → cho nhận dạng
+        await edClassify(P, tc);
       }
     } catch(e){ console.error(e); toast(`Lỗi hiển thị trang ${P.n}`, 'err'); }
   })();
@@ -5023,14 +5070,18 @@ function edBuildRuns(tc, P){
     // nếu giữ lại thì các ô cùng hàng bị gộp thành 1. Dấu cách thật sẽ được thêm lại theo khoảng cách bên dưới.
     if (!it.str || !it.str.trim()) continue;
     const t = it.transform;
-    if (Math.abs(t[1]) > 1e-3 || Math.abs(t[2]) > 1e-3 || t[0] <= 0 || t[3] <= 0) continue; // chỉ hỗ trợ chữ nằm ngang
-    items.push({ s: it.str, x: t[4], y: t[5], w: it.width, size: t[3], hs: t[0] / t[3], fn: it.fontName, key: infoOf(it.fontName).key });
+    // chữ nằm ngang hoặc xoay 90/180/270° (trang scan/bản vẽ khổ ngang thường lưu chữ xoay sẵn); bỏ chữ nghiêng góc lẻ và chữ lật gương
+    const deg = Math.atan2(t[1], t[0]) * 180 / Math.PI, ang = ((Math.round(deg / 90) * 90) % 360 + 360) % 360, size = Math.hypot(t[2], t[3]);
+    if (Math.abs(deg - Math.round(deg / 90) * 90) > 1 || t[0] * t[3] - t[1] * t[2] <= 0 || !(size > 0)) continue;
+    const co = [1, 0, -1, 0][ang / 90], si = [0, 1, 0, -1][ang / 90];
+    const inf = infoOf(it.fontName);
+    items.push({ s: it.str, x: t[4] * co + t[5] * si, y: t[5] * co - t[4] * si, w: it.width, size, hs: Math.hypot(t[0], t[1]) / size, fn: it.fontName, key: inf.key, ang });
   }
-  items.sort((a, b) => b.y - a.y);
+  items.sort((a, b) => a.ang - b.ang || b.y - a.y);
   const lines = [];
   for (const it of items){
     const L = lines[lines.length - 1];
-    if (L && Math.abs(L.y - it.y) < Math.min(L.size, it.size) * 0.3) L.items.push(it); else lines.push({ y: it.y, size: it.size, items: [it] });
+    if (L && L.ang === it.ang && Math.abs(L.y - it.y) < Math.min(L.size, it.size) * 0.3) L.items.push(it); else lines.push({ y: it.y, size: it.size, ang: it.ang, items: [it] });
   }
   const runs = [];
   for (const L of lines){
@@ -5043,7 +5094,7 @@ function edBuildRuns(tc, P){
         r.text += it.s; r.w = Math.max(r.w, it.x + it.w - r.x);
       } else {
         r && runs.push(r);
-        r = { x: it.x, y: it.y, w: it.w, size: it.size, hs: it.hs, fn: it.fn, key: it.key, text: it.s };
+        r = { x: it.x, y: it.y, w: it.w, size: it.size, hs: it.hs, fn: it.fn, key: it.key, text: it.s, ang: it.ang };
       }
     }
     r && runs.push(r);
@@ -5051,8 +5102,10 @@ function edBuildRuns(tc, P){
   return runs.filter(r => r.text.trim()).map(r => {
     const st = tc.styles[r.fn] || {}, info = infoOf(r.fn), fam = edRegFont(info);
     const asc = clamp(st.ascent || 0.9, 0.6, 1.1), desc = clamp(st.descent || -0.22, -0.4, -0.1);
-    const text = r.text.replace(/\s+$/, '');
-    return { id: ++ED.uid, P, x: r.x, y: r.y, w: r.w, size: r.size, hs: r.hs, asc, desc, ps: info.ps, cls: info.cls,
+    const raw = r.text.replace(/\s+$/, ''), text = info.enc ? vnDecode(raw, info.enc, info.up) : raw;
+    const co = [1, 0, -1, 0][r.ang / 90], si = [0, 1, 0, -1][r.ang / 90], X = r.x * co - r.y * si, Y = r.x * si + r.y * co, fr = {};
+    if (r.ang){ const q = P.page.getViewport({ scale: 1, rotation: r.ang }).convertToViewportPoint(X, Y); Object.assign(fr, { v: { x: q[0], base: q[1] }, vr: r.ang, ang: r.ang }); }
+    return { id: ++ED.uid, P, raw, ...fr, x: X, y: Y, w: r.w, size: r.size, hs: r.hs, asc, desc, ps: info.ps, cls: info.cls,
       orig: text, text, fam, bold: info.bold, italic: info.italic, color: null, bg: null, sampled: false,
       o: { fam, bold: info.bold, italic: info.italic, size: r.size, color: null } };
   });
@@ -5084,7 +5137,7 @@ function edRect(r){
 }
 function edMakeBox(r){
   const el = document.createElement('div');
-  el.className = 'tbox' + (r.isNew ? ' new on' : '') + (r.scan ? ' scan' : ''); el.dataset.id = r.id; el.contentEditable = 'plaintext-only'; el.spellcheck = false;
+  el.className = 'tbox' + (r.isNew ? ' new on' : '') + (r.scan ? ' scan' : '') + (r.scan && r.conf < 85 ? ' low' : ''); if (r.scan && r.conf < 85) el.title = 'Đọc chưa chắc, hãy so lại với bản gốc'; el.dataset.id = r.id; el.contentEditable = 'plaintext-only'; el.spellcheck = false;
   el.textContent = r.text; r.el = el; edPlace(r);
   return el;
 }
@@ -5115,7 +5168,7 @@ function edSample(r){
     const w = clamp(Math.ceil(q.x1 - q.x0), 1, c.width - x0), h = clamp(Math.ceil(q.y1 - q.y0), 1, c.height - y0);
     const d = c.getContext('2d', { willReadFrequently: true }).getImageData(x0, y0, w, h).data, px = [];
     for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2], d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114]);
-    px.sort((a, b) => a[3] - b[3]);
+    px.sort((a, b) => q.inv ? b[3] - a[3] : a[3] - b[3]);
     const bgP = px[Math.floor(px.length * 0.85)] || [255, 255, 255], core = px.slice(0, Math.max(1, Math.floor(px.length * 0.06)));
     const ink = [0, 1, 2].map(j => core.reduce((s, p) => s + p[j], 0) / core.length);
     r.bg = hexOf(bgP.slice(0, 3)); r.color = r.o.color = hexOf(ink);
@@ -5422,9 +5475,24 @@ window.addEventListener('keydown', e => {
 }, true);
 function edSetAdding(on){
   if (on && ED.drawTool) edSetDrawTool(null);
+  if (on && ED.region) edSetRegion(false);
   ED.adding = on; $('#edAddBtn').classList.toggle('primary', on);
   ED.pages.forEach(P => P.layer.classList.toggle('adding', on));
   $('#edHint').textContent = on ? 'Bấm vào chỗ trống trên trang để đặt chữ mới.' : 'Bấm vào chữ bất kỳ trên trang để sửa.';
+}
+function edSetRegion(on){
+  if (on){ if (ED.drawTool) edSetDrawTool(null); if (ED.adding) edSetAdding(false); edSelect(null); }
+  ED.region = on; $('#edOcrBox').classList.toggle('primary', on);
+  ED.pages.forEach(P => P.layer.classList.toggle('region', on));
+  $('#edHint').textContent = on ? 'Kéo chuột khoanh vùng chữ cần đọc. Bấm Esc để thôi.' : 'Bấm vào chữ bất kỳ trên trang để sửa.';
+}
+function edRegionDrag(P, e){
+  const b = P.layer.getBoundingClientRect(), at = ev => [clamp(ev.clientX - b.left, 0, b.width), clamp(ev.clientY - b.top, 0, b.height)], [x, y] = at(e), el = document.createElement('div');
+  el.className = 'ed-band'; P.layer.appendChild(el);
+  let r = null;
+  const mv = ev => { const [u, v] = at(ev); r = { x0: Math.min(x, u), y0: Math.min(y, v), x1: Math.max(x, u), y1: Math.max(y, v) }; Object.assign(el.style, { left: r.x0 + 'px', top: r.y0 + 'px', width: r.x1 - r.x0 + 'px', height: r.y1 - r.y0 + 'px' }); };
+  const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); el.remove(); if (r && r.x1 - r.x0 > 6 && r.y1 - r.y0 > 6){ edSetRegion(false); edOcrRegion(P, r); } };
+  document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
 }
 function edAddAt(P, ev){
   const b = P.layer.getBoundingClientRect(), [px, py] = P.vp.convertToPdfPoint(ev.clientX - b.left, ev.clientY - b.top);
@@ -5830,16 +5898,72 @@ function edAddCommonFonts(){
   for (const [sc, list] of Object.entries(SCRIPT_FONTS)) for (const f of list)
     if (!ED.fonts.has(f) && fontAvailable(f)) ED.fonts.set(f, { cls: /times|cambria|siemreap|battambang|serif|mincho|batang|simsun|content/i.test(f) ? 'serif' : 'sans', common: true, script: sc });
 }
+/* ---- v30: phân loại trang ----
+   Trang cần nhận dạng = còn nhiều chữ nhìn thấy mà chưa có ô sửa: ảnh scan, scan có kèm vài chữ thật (dấu ký số, số trang…),
+   chữ đã chuyển thành nét vẽ, chữ lỗi bảng mã, hoặc lớp chữ ẩn đặt dưới ảnh scan. */
+async function edClassify(P, tc){
+  const txt = tc.items.map(i => i.str).join('').replace(/\s/g, ''), bad = (txt.match(/[\uE000-\uF8FF\uFFFD\u0000-\u001F\u0080-\u009F]/g) || []).length;
+  P.badText = txt.length > 0 && bad / txt.length > 0.1;
+  P.hidden = false;
+  if (txt.length > 15) try {
+    const O = window.pdfjsLib.OPS, ol = await P.page.getOperatorList(), st = [];
+    let mode = 0, hid = 0, vis = 0, img = 0;
+    ol.fnArray.forEach((fn, i) => {
+      if (fn === O.save) st.push(mode); else if (fn === O.restore) mode = st.length ? st.pop() : mode;
+      else if (fn === O.setTextRenderingMode) mode = ol.argsArray[i][0];
+      else if (fn === O.showText){ const n = (ol.argsArray[i][0] || []).length; if (mode === 3 || mode === 7) hid += n; else vis += n; }
+      else if (fn === O.paintImageXObject || fn === O.paintInlineImageXObject || fn === O.paintImageMaskXObject) img++;
+    });
+    P.hidden = img > 0 && hid > vis;
+  } catch(e){ console.warn('phân loại trang', e); }
+  if (P.badText || P.hidden){ edMarkScan(P); return; }
+  const miss = edUncovered(P);
+  if (txt.length < 15 ? miss > 0 : miss > 40 && miss > txt.length * 0.25) edMarkScan(P);
+}
+/* Đếm các nét giống chữ trên ảnh trang mà chưa nằm trong ô chữ nào */
+function edUncovered(P){
+  const c = P.canvas; if (!c) return 0;
+  const W = c.width, H = c.height, k = W / P.vp.width, d = g2d(c).getImageData(0, 0, W, H).data, ink = new Uint8Array(W * H);
+  for (let i = 0; i < ink.length; i++) ink[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114 < 140 ? 1 : 0;
+  for (const r of ED.runs.values()) if (r.P === P){
+    const q = edRect(r), x0 = clamp(Math.floor(q.l * k) - 2, 0, W), x1 = clamp(Math.ceil((q.l + q.w) * k) + 2, 0, W), y1 = clamp(Math.ceil((q.t + q.h) * k) + 2, 0, H);
+    for (let y = clamp(Math.floor(q.t * k) - 2, 0, H); y < y1; y++) ink.fill(0, y * W + x0, y * W + x1);
+  }
+  const lo = 3.2 * P.vp.scale * k, hi = 40 * P.vp.scale * k; let n = 0;
+  edComps(ink, W, H, b => { const h = b.y1 - b.y0, w = b.x1 - b.x0; if (h >= lo && h <= hi && w <= hi * 1.5 && b.n < w * h * 0.85) n++; });
+  return n;
+}
+/* Các cụm điểm mực liền nhau (xóa dần mảng ink) */
+function edComps(ink, W, H, cb){
+  const st = [];
+  for (let s = 0; s < ink.length; s++){
+    if (!ink[s]) continue;
+    ink[s] = 0; st.push(s); let x0 = W, x1 = 0, y0 = H, y1 = 0, n = 0;
+    while (st.length){
+      const p = st.pop(), x = p % W, y = (p - x) / W; n++;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (x && ink[p - 1]){ ink[p - 1] = 0; st.push(p - 1); }
+      if (x < W - 1 && ink[p + 1]){ ink[p + 1] = 0; st.push(p + 1); }
+      if (y && ink[p - W]){ ink[p - W] = 0; st.push(p - W); }
+      if (y < H - 1 && ink[p + W]){ ink[p + W] = 0; st.push(p + W); }
+    }
+    cb({ x0, y0, x1: x1 + 1, y1: y1 + 1, n });
+  }
+}
 function edMarkScan(P){
   P.scan = true;
   if (!P.el.querySelector('.ed-ocr-btn')){
     const b = document.createElement('button');
-    b.className = 'ed-ocr-btn'; b.textContent = '🔍 Nhận dạng chữ để sửa trang scan này';
+    b.className = 'ed-ocr-btn'; b.textContent = '🔍 Nhận dạng chữ để sửa trang này';
     b.addEventListener('click', e => { e.stopPropagation(); edOcrPages([P]); });
     P.el.appendChild(b);
   }
+  edScanUI();
+}
+function edScanUI(){
   const n = ED.pages.filter(p => p.scan).length;
-  $('#edScanN').textContent = n; $('#edScanBox').classList.remove('hidden');
+  $('#edScanN').textContent = n; $('#edScanBox .scan-n').classList.toggle('hidden', !n);
+  $('#edScanBox').classList.toggle('hidden', !ED.pdf);
 }
 async function edOcrLangValue(){
   let v = $('#edOcrLang').value;
@@ -5851,121 +5975,410 @@ async function edOcrLangValue(){
   localStorage.setItem('ed.ocrLang', $('#edOcrLang').value);
   return v;
 }
-async function edOcrPages(list){
-  const lang = await edOcrLangValue(); if (!lang) return;
-  list = list.filter(P => P.scan);
-  if (!list.length){ toast('Không có trang scan nào để nhận dạng'); return; }
-  if (list.some(P => [...ED.runs.values()].some(r => r.P === P && runChanged(r))) && !confirm('Nhận dạng lại sẽ bỏ các chỗ đã sửa trên trang này. Tiếp tục?')) return;
+/* Vẽ trang ở độ phân giải cao rồi làm sạch để nhận dạng: cân nền (giấy ố, ô tô màu), tách đường kẻ, tìm ô bảng, đảo ô chữ trắng nền tối */
+async function edOcrPrep(P, rot){
+  const v1 = P.page.getViewport({ scale: 1, rotation: rot }), S = Math.min(4.17, 3600 / Math.max(v1.width, v1.height)), vp = P.page.getViewport({ scale: S, rotation: rot });
+  const c = mk(vp.width, vp.height), x = g2d(c);
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  await P.page.render({ canvasContext: x, viewport: vp }).promise;
+  const W = c.width, H = c.height, N = W * H, d = x.getImageData(0, 0, W, H).data, L = new Uint8Array(N);
+  for (let i = 0; i < N; i++) L[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114;
+  // nền theo từng khối nhỏ = mức sáng ở phân vị 85
+  const B = 24, bw = Math.ceil(W / B), bh = Math.ceil(H / B), bg = new Float32Array(bw * bh), hist = new Uint32Array(256);
+  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++){
+    hist.fill(0); let n = 0;
+    for (let y = by * B, ye = Math.min(H, y + B); y < ye; y++) for (let xx = bx * B, xe = Math.min(W, xx + B); xx < xe; xx++){ hist[L[y * W + xx]]++; n++; }
+    let a = 0, v = 255; for (; v > 0; v--){ a += hist[v]; if (a > n * 0.15) break; } bg[by * bw + bx] = v;
+  }
+  const clean = new Uint8Array(N);
+  for (let y = 0; y < H; y++){ const by = Math.floor(y / B) * bw; for (let xx = 0; xx < W; xx++){ const b = bg[by + Math.floor(xx / B)], i = y * W + xx; clean[i] = b > 110 ? Math.min(255, L[i] * 255 / b) : L[i]; } }
+  // đường kẻ: vệt mực dài và mảnh
+  const LM = Math.round(S * 21), TH = Math.max(3, Math.round(S * 2.6)), hr = new Uint16Array(N), vr = new Uint16Array(N), ON = 190;
+  for (let y = 0; y < H; y++) for (let xx = 0; xx < W;){ const s = xx; while (xx < W && clean[y * W + xx] < ON) xx++; if (xx > s) hr.fill(Math.min(65535, xx - s), y * W + s, y * W + xx); else xx++; }
+  for (let xx = 0; xx < W; xx++) for (let y = 0; y < H;){ const s = y; while (y < H && clean[y * W + xx] < ON) y++; if (y > s){ for (let q = s; q < y; q++) vr[q * W + xx] = y - s; } else y++; }
+  const lines = new Uint8Array(N); // 1 = ngang, 2 = dọc
+  for (let i = 0; i < N; i++) if (hr[i] >= LM && vr[i] <= TH) lines[i] = 1; else if (vr[i] >= LM && hr[i] <= TH) lines[i] = 2; else if (hr[i] >= LM && vr[i] >= LM && Math.min(hr[i], vr[i]) < 65535 && clean[i] < ON) lines[i] = 4;
+  // giao điểm: chỉ giữ khi sát đường kẻ thật, tránh xóa mảng đặc
+  for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++){ const i = y * W + xx; if (lines[i] !== 4) continue;
+    let a = 0, b = 0; for (let q = 1; q <= TH + 1; q++){ if (lines[i - q] === 1 || lines[i + q] === 1) a = 1; if (lines[i - q * W] === 2 || lines[i + q * W] === 2) b = 1; }
+    if (!a || !b) lines[i] = 0; }
+  const F = 4, w4 = Math.ceil(W / F), h4 = Math.ceil(H / F);
+  // mảng nền tối (hàng tiêu đề bảng, dải màu chữ trắng): không phải đường kẻ
+  const dk = new Uint8Array(w4 * h4), bands = [];
+  for (let y = 0; y < h4; y++) for (let xx = 0; xx < w4; xx++){ let n = 0, m = 0; for (let q = y * F; q < Math.min(H, y * F + F); q++) for (let p = xx * F; p < Math.min(W, xx * F + F); p++){ m++; if (L[q * W + p] < 120) n++; } dk[y * w4 + xx] = n > m * 0.6 ? 1 : 0; }
+  // chỉ giữ chỗ đặc từ 4 khối trở lên theo cả hai chiều → bỏ đường kẻ ô dính vào mảng tối
+  const thick = (n1, n2, at) => { for (let p = 0; p < n1; p++) for (let q = 0; q < n2;){ const s = q; while (q < n2 && dk[at(p, q)]) q++; if (q > s && q - s < 4) for (let k = s; k < q; k++) dk[at(p, k)] = 0; if (q === s) q++; } };
+  thick(w4, h4, (p, q) => q * w4 + p); thick(h4, w4, (p, q) => p * w4 + q); thick(w4, h4, (p, q) => q * w4 + p);
+  edComps(dk.slice(), w4, h4, b => { const w = (b.x1 - b.x0) * F, h = (b.y1 - b.y0) * F; if (w > S * 24 && h > S * 9 && h < S * 90 && b.n * F * F > w * h * 0.45) bands.push(b); });
+  // xóa đường kẻ khỏi ảnh nhận dạng, nới 1 điểm để sạch viền mờ
+  const ocr = clean.slice();
+  for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++){ const i = y * W + xx; if (!lines[i]) continue; ocr[i] = 255;
+    if (lines[i] !== 2){ if (vr[i - W] <= TH) ocr[i - W] = 255; if (vr[i + W] <= TH) ocr[i + W] = 255; if (clean[i - W] >= ON) ocr[i - W] = 255; if (clean[i + W] >= ON) ocr[i + W] = 255; }
+    if (lines[i] !== 1){ if (hr[i - 1] <= TH || clean[i - 1] >= ON) ocr[i - 1] = 255; if (hr[i + 1] <= TH || clean[i + 1] >= ON) ocr[i + 1] = 255; } }
+  // ô bảng = vùng trống bị đường kẻ bao kín (làm trên ảnh thu nhỏ 4 lần, khép các khe hở nhỏ)
+  const free = new Uint8Array(w4 * h4).fill(1), cells = [];
+  for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) if (lines[y * W + xx]) free[(y / F | 0) * w4 + (xx / F | 0)] = 0;
+  for (const b of bands) for (let y = b.y0; y < b.y1; y++) for (let xx = b.x0; xx < b.x1; xx++) if (dk[y * w4 + xx]) free[y * w4 + xx] = 0;
+  edComps(free, w4, h4, b => {
+    if (b.x0 <= 0 || b.y0 <= 0 || b.x1 >= w4 || b.y1 >= h4) return;
+    const w = (b.x1 - b.x0) * F, h = (b.y1 - b.y0) * F;
+    if (w < S * 7 || h < S * 6 || b.n * F * F < w * h * 0.8 || (w > W * 0.7 && h > H * 0.45)) return;
+    cells.push({ cell: true, x0: b.x0 * F, y0: b.y0 * F, x1: Math.min(W, b.x1 * F), y1: Math.min(H, b.y1 * F) });
+  });
+  for (const q of cells){ // ô nền tối, chữ sáng → đảo
+    hist.fill(0); let n = 0; for (let y = q.y0; y < q.y1; y += 2) for (let xx = q.x0; xx < q.x1; xx += 2){ hist[L[y * W + xx]]++; n++; }
+    let a = 0, v = 0; for (; v < 255; v++){ a += hist[v]; if (a > n / 2) break; }
+    if (v > 120) continue;
+    q.inv = true; let hi = 255, b2 = 0; for (; hi > v; hi--){ b2 += hist[hi]; if (b2 > n * 0.01) break; }
+    if (hi - v < 50) continue;
+    for (let y = q.y0; y < q.y1; y++) for (let xx = q.x0; xx < q.x1; xx++){ const i = y * W + xx; clean[i] = 255 - clamp((L[i] - v) * 255 / (hi - v), 0, 255); ocr[i] = lines[i] ? 255 : clean[i]; }
+  }
+  for (const b of bands){
+    const q = { cell: true, inv: true, x0: b.x0 * F, y0: b.y0 * F, x1: Math.min(W, b.x1 * F), y1: Math.min(H, b.y1 * F) }, cx = (q.x0 + q.x1) / 2, cy = (q.y0 + q.y1) / 2;
+    if (cells.some(k => cx > k.x0 && cx < k.x1 && cy > k.y0 && cy < k.y1)) continue;
+    hist.fill(0); let n = 0; for (let y = q.y0; y < q.y1; y += 2) for (let xx = q.x0; xx < q.x1; xx += 2){ hist[L[y * W + xx]]++; n++; }
+    let a = 0, v = 0; for (; v < 255; v++){ a += hist[v]; if (a > n / 2) break; }
+    let hi = 255, b2 = 0; for (; hi > v; hi--){ b2 += hist[hi]; if (b2 > n * 0.01) break; }
+    if (hi - v < 50) continue;
+    for (let tx = b.x0; tx < b.x1; tx++){ // mép trên/dưới tính theo từng cột vì bản scan có thể nghiêng
+      let t0 = b.y0, t1 = b.y1; while (t0 < t1 && !dk[t0 * w4 + tx]) t0++; while (t1 > t0 && !dk[(t1 - 1) * w4 + tx]) t1--;
+      const side = tx < b.x0 + 2 || tx >= b.x1 - 2;
+      for (let y = t0 * F; y < Math.min(H, t1 * F); y++) for (let xx = tx * F; xx < Math.min(W, tx * F + F); xx++){ const i = y * W + xx; lines[i] = 0; clean[i] = 255 - clamp((L[i] - v) * 255 / (hi - v), 0, 255); ocr[i] = side || y < (t0 + 1) * F + 2 || y >= (t1 - 1) * F - 2 ? 255 : clean[i]; }
+    }
+    for (let k = cells.length - 1; k >= 0; k--){ const g = cells[k], gx = (g.x0 + g.x1) / 2, gy = (g.y0 + g.y1) / 2; if (!g.band && gx > q.x0 && gx < q.x1 && gy > q.y0 && gy < q.y1 ){ let on = 0, al = 0; for (let y = g.y0 / F | 0; y < g.y1 / F; y++) for (let x = g.x0 / F | 0; x < g.x1 / F; x++){ al++; on += dk[y * w4 + x]; } if (g.inv || on > al * 0.35) cells.splice(k, 1); } } // ô nằm trọn trong dải tối: đã đọc chung
+    q.band = true; cells.push(q);
+  }
+  return { canvas: c, S, vp, rot, W, H, clean, ocr, lines, cells };
+}
+/* Chép 1 vùng của ảnh đã làm sạch sang canvas */
+function edCrop(O, q){
+  const w = q.x1 - q.x0, h = q.y1 - q.y0, c = mk(w, h), x = c.getContext('2d'), im = x.createImageData(c.width, c.height), a = im.data;
+  for (let y = 0; y < c.height; y++) for (let xx = 0; xx < c.width; xx++){ const v = O.ocr[(q.y0 + y) * O.W + q.x0 + xx], i = (y * c.width + xx) * 4; a[i] = a[i + 1] = a[i + 2] = v; a[i + 3] = 255; }
+  x.putImageData(im, 0, 0); return c;
+}
+const edInk = (O, i) => O.ocr[i] < 150;
+function edInkBox(O, q, minN = 6){ // khung ôm sát mực trong vùng q
+  let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1, n = 0;
+  for (let y = Math.max(0, q.y0); y < Math.min(O.H, q.y1); y++) for (let x = Math.max(0, q.x0); x < Math.min(O.W, q.x1); x++) if (edInk(O, y * O.W + x)){ n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return n < minN ? null : { x0, y0, x1: x1 + 1, y1: y1 + 1, n };
+}
+/* Kết quả Tesseract → các dòng theo tọa độ trang; pick(x, y) trả về phép dời của mảnh ảnh chứa điểm đó */
+function edOcrLines(data, pick){
+  const out = [];
+  for (const b of data.blocks || []) for (const pa of b.paragraphs || []) for (const ln of pa.lines || []){
+    const m = pick((ln.bbox.x0 + ln.bbox.x1) / 2, (ln.bbox.y0 + ln.bbox.y1) / 2); if (!m) continue;
+    const fx1 = v => (v - m.dx) / m.z + m.sx, fy1 = v => (v - m.dy) / m.z + m.sy;
+    const words = (ln.words || []).filter(w => w.text.trim() && w.confidence > 15).map(w => ({ text: w.text.trim().normalize('NFC').replace(/Ð/g, 'Đ').replace(/ð/g, 'đ').replace(/^q(?=[^\squ\d]*[ưứừửữựăắằẳẵặâấầẩẫậàáảãạìíỉĩịòóỏõọ])/, 'g'), conf: w.confidence, x0: fx1(w.bbox.x0), y0: fy1(w.bbox.y0), x1: fx1(w.bbox.x1), y1: fy1(w.bbox.y1) })).sort((a, c) => a.x0 - c.x0);
+    while (words.length && /^[|¦\[\]_—~]+$/.test(words[0].text)) words.shift();
+    while (words.length && /^[|¦\[\]_—~]+$/.test(words[words.length - 1].text)) words.pop();
+    if (!words.length) continue;
+    const bl = ln.baseline || {}, ok = bl.has_baseline !== false && bl.x1 > bl.x0;
+    out.push({ words, m, bl: ok ? { x0: fx1(bl.x0), y0: fy1(bl.y0), x1: fx1(bl.x1), y1: fy1(bl.y1) } : null, rh: ((ln.rowAttributes && ln.rowAttributes.row_height) || (ln.bbox.y1 - ln.bbox.y0)) / m.z,
+      conf: words.reduce((s, w) => s + w.conf * w.text.length, 0) / words.reduce((s, w) => s + w.text.length, 0) });
+  }
+  return out;
+}
+const edConf = ls => { const n = ls.reduce((s, l) => s + l.words.reduce((a, w) => a + w.text.length, 0), 0); return n ? ls.reduce((s, l) => s + l.conf * l.words.reduce((a, w) => a + w.text.length, 0), 0) / n : 0; };
+async function edRecog(w, c, psm){
+  await w.setParameters({ preserve_interword_spaces: '1', tessedit_pageseg_mode: String(psm), user_defined_dpi: '300' });
+  return (await w.recognize(c, {}, { blocks: true })).data;
+}
+/* Phóng để chữ thường cao khoảng 34 điểm ảnh (đo thử: mức đọc đúng dấu tiếng Việt nhất): chữ nhỏ (6–8 pt) đọc chính xác hơn nhiều */
+function edZoom(O){
+  const ink = new Uint8Array(O.W * O.H), hs = []; for (let i = 0; i < ink.length; i++) ink[i] = edInk(O, i) ? 1 : 0;
+  edComps(ink, O.W, O.H, b => { const h = b.y1 - b.y0, w = b.x1 - b.x0; if (h > O.S * 2 && h < O.S * 30 && w > 2 && w < h * 3) hs.push(h); });
+  hs.sort((a, b) => a - b); const m = hs[hs.length >> 1] || 20;
+  return clamp(34 / m, 1, 3);
+}
+/* Khối chữ ngoài bảng: nối các chữ gần nhau (ảnh thu nhỏ 4 lần), mỗi cụm là 1 khối; cột cách xa nhau được tách riêng */
+function edBlocks(O){
+  const F = 4, w = Math.ceil(O.W / F), h = Math.ceil(O.H / F), a = new Uint8Array(w * h), hs = [];
+  const ink = new Uint8Array(O.W * O.H); for (let i = 0; i < ink.length; i++) ink[i] = edInk(O, i) ? 1 : 0;
+  for (const q of O.cells) for (let y = q.y0; y < q.y1; y++) ink.fill(0, y * O.W + q.x0, y * O.W + q.x1);
+  const bs = []; edComps(ink, O.W, O.H, b => { const bh = b.y1 - b.y0, bw = b.x1 - b.x0; if (bh < 2 && bw < 2) return; bs.push(b); if (bh > O.S * 2 && bh < O.S * 30 && bw < bh * 3) hs.push(bh); });
+  hs.sort((p, q) => p - q); const m = hs[hs.length >> 1] || O.S * 5;
+  for (const b of bs){
+    const bh = b.y1 - b.y0; if (bh > O.S * 90) continue; // hình lớn, khung: để lượt quét sau
+    const px = Math.max(m, Math.min(bh, m * 3)) * 0.95, py = Math.max(m, Math.min(bh, m * 3)) * 0.42;
+    const x0 = Math.max(0, Math.floor((b.x0 - px) / F)), x1 = Math.min(w, Math.ceil((b.x1 + px) / F)), y1 = Math.min(h, Math.ceil((b.y1 + py) / F));
+    for (let y = Math.max(0, Math.floor((b.y0 - py) / F)); y < y1; y++) a.fill(1, y * w + x0, y * w + x1);
+  }
+  const out = []; edComps(a, w, h, b => { const q = { x0: b.x0 * F, y0: b.y0 * F, x1: Math.min(O.W, b.x1 * F), y1: Math.min(O.H, b.y1 * F) }, k = edInkBox(O, q, 12); if (k && k.y1 - k.y0 > O.S * 2.2) out.push({ q, b: k }); });
+  return out.sort((p, q) => p.b.y0 - q.b.y0 || p.b.x0 - q.b.x0);
+}
+/* Đọc cả trang: từng ô bảng (ghép thành cột để đọc nhanh) → phần ngoài bảng → đọc lại chỗ kém và chỗ còn sót */
+let edAltW = null;
+async function edAlt(){ if (!edAltW) edAltW = await window.Tesseract.createWorker('vie+eng', 1); return edAltW; }
+async function edReadPage(O, w, prog, alt){
+  const z = edZoom(O), lines = [], used = [];
+  const tiles = O.cells.map(q => { const p = { x0: q.x0 + 1, y0: q.y0 + 1, x1: q.x1 - 1, y1: q.y1 - 1 }, b = edInkBox(O, p, 8); return b && (b.y1 - b.y0) > O.S * 2.2 && (b.x1 - b.x0) > 3 ? { q, b } : null; }).filter(Boolean);
+  tiles.push(...edBlocks(O));
+  // 1) các ô bảng và khối chữ ngoài bảng
+  const sheets = []; let cur = null;
+  for (const t of tiles){
+    const p = 4, s = { x0: Math.max(t.q.x0, t.b.x0 - p), y0: Math.max(t.q.y0, t.b.y0 - p), x1: Math.min(t.q.x1, t.b.x1 + p), y1: Math.min(t.q.y1, t.b.y1 + p) };
+    const h = (s.y1 - s.y0) * z, wd = (s.x1 - s.x0) * z;
+    if (!cur || cur.h + h > 3600){ cur = { h: 40, w: 0, it: [] }; sheets.push(cur); }
+    cur.it.push(t.m = { t, s, z, dx: 40, dy: cur.h, sx: s.x0, sy: s.y0, h }); cur.h += h + 44; cur.w = Math.max(cur.w, wd + 80);
+  }
+  const total = sheets.length + 2; let step = 0;
+  for (const sh of sheets){
+    prog(step / total); if (cancelExport) return lines;
+    const c = mk(sh.w, sh.h), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high';
+    for (const m of sh.it){ const cr = edCrop(O, m.s); x.drawImage(cr, m.dx, m.dy, cr.width * z, cr.height * z); }
+    const ls = edOcrLines(await edRecog(w, c, 6), (px, py) => sh.it.find(m => py > m.dy - 20 && py < m.dy + m.h + 20));
+    for (const l of ls) (l.m.t.ls = l.m.t.ls || []).push(l);
+    step++;
+  }
+  // ô đọc kém hoặc chưa ra chữ: đọc riêng, phóng lớn hơn
+  let retry = 0;
+  for (const t of tiles){
+    if (cancelExport) return lines;
+    const cf = edConf(t.ls || []);
+    if (cf < 78 && retry < 40 && (t.q.cell || t.b.y1 - t.b.y0 < O.S * 60)){
+      retry++; const z2 = Math.min(3.2, z * 1.35), s = t.m.s, cr = edCrop(O, s), c = mk(cr.width * z2 + 60, cr.height * z2 + 60), x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(cr, 30, 30, cr.width * z2, cr.height * z2);
+      const ls = edOcrLines(await edRecog(w, c, t.b.y1 - t.b.y0 < O.S * 11 ? 7 : 6), () => ({ z: z2, dx: 30, dy: 30, sx: s.x0, sy: s.y0 }));
+      if (edConf(ls) > cf) t.ls = ls;
+      if (alt && edConf(t.ls || []) < 78){ // logo, chữ tiếng Anh: bộ tiếng Việt đọc kém thì thử Việt + Anh
+        const l2 = edOcrLines(await edRecog(await alt(), c, t.b.y1 - t.b.y0 < O.S * 11 ? 7 : 6), () => ({ z: z2, dx: 30, dy: 30, sx: s.x0, sy: s.y0 }));
+        if (edConf(l2) > edConf(t.ls || []) + 8) t.ls = l2;
+      }
+    }
+    (t.ls || []).forEach(l => { l.cell = t.q.cell ? t.q : null; lines.push(l); });
+  }
+  // 2) xóa các chữ đã đọc, quét nốt phần còn sót (rời rạc quanh hình, con dấu…)
+  prog(++step / total);
+  const all = { x0: 0, y0: 0, x1: O.W, y1: O.H }, keep = O.ocr;
+  const blank = (arr, q, p = 0) => { const x0 = clamp(Math.floor(q.x0) - p, 0, O.W), x1 = clamp(Math.ceil(q.x1) + p, 0, O.W); for (let y = clamp(Math.floor(q.y0) - p, 0, O.H); y < Math.min(O.H, Math.ceil(q.y1) + p); y++) arr.fill(255, y * O.W + x0, y * O.W + x1); };
+  O.ocr = keep.slice(); for (const q of O.cells) blank(O.ocr, q, 0);
+  const full = async (psm, min) => {
+    const b = edInkBox(O, all, 30); if (!b) return [];
+    const s = { x0: Math.max(0, b.x0 - 20), y0: Math.max(0, b.y0 - 20), x1: Math.min(O.W, b.x1 + 20), y1: Math.min(O.H, b.y1 + 20) }, zz = Math.min(z, 6000 / Math.max(s.x1 - s.x0, s.y1 - s.y0));
+    const cr = edCrop(O, s), c = mk(cr.width * zz, cr.height * zz), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cr, 0, 0, c.width, c.height);
+    return edOcrLines(await edRecog(w, c, psm), () => ({ z: zz, dx: 0, dy: 0, sx: s.x0, sy: s.y0 })).filter(l => l.conf > min);
+  };
+  if (!cancelExport){
+    for (const l of lines) if (!l.cell) for (const q of l.words) blank(O.ocr, q, 3);
+    const ink = new Uint8Array(O.W * O.H); for (let i = 0; i < ink.length; i++) ink[i] = edInk(O, i) ? 1 : 0;
+    let n = 0; edComps(ink, O.W, O.H, b => { const h = b.y1 - b.y0; if (h > O.S * 3 && h < O.S * 30 && b.x1 - b.x0 < h * 3) n++; });
+    if (n >= 4) lines.push(...await full(11, 72));
+  }
+  O.ocr = keep;
+  return lines;
+}
+async function edOcrPages(list, auto){
+  const pick = await edOcrLangValue(); if (!pick) return;
+  // Đọc kèm tiếng Anh dễ mất dấu tiếng Việt ("Cat vang", "TONG GIAM"): đọc bằng bộ tiếng Việt trước, chỗ kém mới dùng Việt + Anh
+  const lang = pick === 'vie+eng' ? 'vie' : pick, alt = pick === 'vie+eng' ? edAlt : null;
+  if (!list.length){ toast('Không có trang nào để nhận dạng'); return; }
+  if (list.some(P => [...ED.runs.values()].some(r => r.P === P && (r.scan || P.hidden || P.badText) && !r.isNew && runChanged(r))) && !confirm('Nhận dạng lại sẽ bỏ các chỗ đã sửa trên trang này. Tiếp tục?')) return;
   showBusy('Đang nhận dạng chữ…'); cancelExport = false; $('#busyCancel').classList.remove('hidden');
-  let done = 0;
+  let done = 0, total = 0, low = 0;
   try {
     for (let k = 0; k < list.length; k++){
       if (cancelExport) break;
       const P = list[k], base = k / list.length, part = 1 / list.length;
       setBusy(base, `Trang ${P.n}: đang chuẩn bị (lần đầu cần tải dữ liệu ngôn ngữ)…`);
       await edRenderPage(P);
-      const v1 = P.page.getViewport({ scale: 1, rotation: P.rot }), S = Math.min(4.17, 3600 / Math.max(v1.width, v1.height)), vp = P.page.getViewport({ scale: S, rotation: P.rot });
-      const c = mk(vp.width, vp.height), x = c.getContext('2d', { willReadFrequently: true });
-      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-      await P.page.render({ canvasContext: x, viewport: vp }).promise;
+      let at = 0, span = 1;
       ocrLog = m => {
         if (cancelExport && ocrWorker){ ocrWorker.terminate().catch(() => {}); ocrWorker = null; ocrLang = ''; }
-        if (m.status === 'recognizing text') setBusy(base + part * m.progress, `Trang ${P.n}: đang nhận dạng ${Math.round(m.progress * 100)}%`);
-        else setBusy(base, `Trang ${P.n}: ${m.status}…`);
+        if (m.status !== 'recognizing text') setBusy(base, `Trang ${P.n}: đang tải bộ nhận dạng…`);
       };
-      const w = await getOcr(lang);
-      await w.setParameters({ preserve_interword_spaces: '1' });
-      const { data } = await w.recognize(c, {}, { blocks: true });
+      const w = await edCancelable(getOcr(lang));
+      const prog = f => setBusy(base + part * (at + span * f) * 0.95, `Trang ${P.n}: đang nhận dạng ${Math.round((at + span * f) * 100)}%`);
+      const read = async (rot, w2) => { const O = await edOcrPrep(P, rot); edBlankReal(P, O); await sleep(0); return { O, ls: await edCancelable(edReadPage(O, w2 || w, prog, w2 ? null : alt)) }; };
+      let R = await read(P.rot);
+      // Trang scan nằm ngang / ngược: thử các chiều còn lại, lấy chiều đọc rõ nhất (vẫn sửa được mà không cần xoay trang)
+      const weight = q => q.ls.reduce((s, l) => s + (l.conf > 60 ? l.words.reduce((a, x) => a + x.text.length, 0) * l.conf / 100 : 0), 0);
+      if (!cancelExport && edConf(R.ls) < 60) for (const d of [90, 270, 180]){
+        if (cancelExport) break;
+        setBusy(base + part * 0.5, `Trang ${P.n}: chữ có vẻ bị xoay, đang thử chiều khác…`);
+        const Q = await read((P.rot + d) % 360); if (weight(Q) > weight(R) * 1.5 + 5) R = Q;
+        if (edConf(R.ls) > 80) break;
+      }
+      if (alt && !cancelExport){ // cả trang là tiếng Anh → đọc lại bằng Việt + Anh
+        const tx = R.ls.flatMap(l => l.words.map(q => q.text)).join('').replace(/[^\p{L}]/gu, ''), dau = (tx.match(/[^a-z]/gi) || []).length;
+        if (tx.length > 60 && dau < tx.length * 0.03){ const Q = await read(R.O.rot, await alt()); if (edConf(Q.ls) > edConf(R.ls)) R = Q; }
+      }
       if (cancelExport) break;
-      // bỏ các ô chữ cũ của trang (lớp chữ ẩn hoặc lần nhận dạng trước)
-      for (const r of [...ED.runs.values()]) if (r.P === P){ r.el && r.el.remove(); ED.runs.delete(r.id); }
+      // bỏ kết quả nhận dạng cũ và lớp chữ ẩn/lỗi mã; giữ chữ thật và chữ người dùng thêm
       if (ED.sel && ED.sel.P === P) edSelect(null);
-      P.ocr = { canvas: c, S, vp, rot: P.rot };
-      setBusy(base + part * 0.98, `Trang ${P.n}: đang dò font chữ…`); await sleep(0);
-      const runs = edOcrRuns(data, P);
+      for (const r of [...ED.runs.values()]) if (r.P === P && !r.isNew && (r.scan || P.hidden || P.badText)){ r.el && r.el.remove(); ED.runs.delete(r.id); }
+      P.ocr = R.O;
+      setBusy(base + part * 0.97, `Trang ${P.n}: đang dò font chữ…`); await sleep(0);
+      const runs = edOcrRuns(R.ls, P);
       runs.forEach(r => { ED.runs.set(r.id, r); P.layer.appendChild(edMakeBox(r)); });
+      if (!P.scan) edMarkScan(P);
       const b = P.el.querySelector('.ed-ocr-btn');
       if (b){ b.classList.add('done'); b.textContent = `✓ ${runs.length} đoạn chữ · nhận dạng lại`; }
-      done++;
+      done++; total += runs.length; low += runs.filter(r => r.conf < 85).length;
     }
-  } catch(e){ console.error(e); if (!cancelExport) toast('Lỗi nhận dạng chữ: ' + (e.message || e), 'err'); }
-  finally { ocrLog = null; hideBusy(); }
+  } catch(e){ if (!cancelExport){ console.error(e); toast('Lỗi nhận dạng chữ: ' + (e.message || e), 'err'); } }
+  finally { ocrLog = null; hideBusy(); if (ocrWorker) ocrWorker.setParameters({ tessedit_pageseg_mode: '3' }).catch(() => {}); }
   if (cancelExport) toast('Đã dừng nhận dạng');
-  else if (done) toast(`✔ Đã nhận dạng ${done} trang. Bấm vào chữ để sửa (khung viền cam). Nhớ soát chữ nhận dạng.`, 'ok');
+  else if (done) toast(total ? `✔ Đã nhận dạng ${total} đoạn chữ trên ${done} trang. Bấm vào chữ để sửa.${low ? ` ${low} đoạn viền đỏ đọc chưa chắc, hãy soát lại.` : ''}` : 'Không tìm thấy chữ nào đọc được trên trang này. Thử nút "Nhận dạng vùng" hoặc đổi ngôn ngữ.', total ? 'ok' : '');
   edCount();
   if (done) edHistReset('Nhận dạng chữ');
 }
-/* Biến kết quả OCR thành các đoạn sửa được: mỗi dòng, tách tiếp tại khoảng trống lớn (ô bảng, cột) */
-function edOcrRuns(data, P){
-  const { S, vp } = P.ocr, out = [];
-  for (const b of data.blocks || []) for (const pa of b.paragraphs || []) for (const ln of pa.lines || []){
-    const words = (ln.words || []).filter(w => w.text.trim() && w.confidence > 15).sort((a, b) => a.bbox.x0 - b.bbox.x0);
-    if (!words.length) continue;
-    const lh = Math.max(4, (ln.rowAttributes && ln.rowAttributes.row_height) || (ln.bbox.y1 - ln.bbox.y0));
-    // tách nhóm tại khoảng trống lớn (ô bảng/cột) và tại chỗ đổi chữ viết (vd Khmer ↔ Việt) để mỗi phần có font riêng
-    const wsc = t => /[\p{L}]/u.test(t) ? scriptOf(t) : null;
-    const groups = [];
-    for (const w of words){
-      const g = groups[groups.length - 1], s = wsc(w.text);
-      if (g && w.bbox.x0 - g.x1 < lh * 1.1 && !(s && g.sc && s !== g.sc)){ g.words.push(w); g.x1 = Math.max(g.x1, w.bbox.x1); g.sc = g.sc || s; }
-      else groups.push({ words: [w], x1: w.bbox.x1, sc: s });
-    }
-    const bl = ln.baseline || {};
-    const joinText = ws => {
-      let text = '', prev = null;
-      for (const w of ws){
-        const t = w.text.trim();
-        if (prev){
-          const gap = w.bbox.x0 - prev.bbox.x1, tight = RX_NOSPACE.test(text.slice(-1)) && RX_NOSPACE.test(t[0]);
-          if (!tight || gap > lh * 0.35) text += ' ';
-        }
-        text += t; prev = w;
-      }
-      return text.normalize('NFC');
-    };
-    const boxOf = ws => {
-      const x0 = Math.min(...ws.map(w => w.bbox.x0)), x1 = Math.max(...ws.map(w => w.bbox.x1));
-      const y0 = Math.min(...ws.map(w => w.bbox.y0)), y1 = Math.max(...ws.map(w => w.bbox.y1));
-      let base = bl.has_baseline !== false && bl.x1 > bl.x0 ? bl.y0 + (x0 - bl.x0) * (bl.y1 - bl.y0) / (bl.x1 - bl.x0) : y1 - (y1 - y0) * 0.2;
-      if (!(base > y0 && base <= y1 + 2)) base = y1 - (y1 - y0) * 0.2;
-      return { x0, x1, y0, y1, base };
-    };
-    for (const g of groups){
-      const text = joinText(g.words);
-      // bỏ "chữ rác" do logo, chữ ký, đường kẻ: không có chữ/số, hoặc quá ngắn mà độ tin cậy thấp
-      const conf = g.words.reduce((s, w) => s + w.confidence, 0) / g.words.length;
-      if (!/[\p{L}\p{N}]/u.test(text) || (text.replace(/\s/g, '').length <= 3 && conf < 70) || conf < 35) continue;
-      const fit0 = edFitFont(P, boxOf(g.words), text);
-      // Dòng lẫn chữ thường và chữ đậm (vd "Tên tôi là: En Tô Ny"): dò từng chữ, tách phần đậm/thường thành đoạn riêng
-      let segs = [{ ws: g.words, bold: fit0.bold }];
-      if (g.words.length > 1){
-        const wb = g.words.map(w => /[\p{L}\p{N}]/u.test(w.text) ? edFitFont(P, boxOf([w]), w.text.trim(), { fams: [fit0.fam], bias: false }).bold : null);
-        for (let i = 0; i < wb.length; i++) if (wb[i] === null) wb[i] = i ? wb[i - 1] : (wb.find(v => v !== null) ?? fit0.bold);
-        segs = [];
-        g.words.forEach((w, i) => { const s = segs[segs.length - 1]; if (s && s.bold === wb[i]) s.ws.push(w); else segs.push({ ws: [w], bold: wb[i] }); });
-        // đoạn quá ngắn (1 chữ cái lẻ) thì nhập vào đoạn bên cạnh, tránh tách nhầm
-        segs = segs.reduce((a, s) => { const t = joinText(s.ws); if (a.length && t.replace(/[^\p{L}\p{N}]/gu, '').length < 2){ a[a.length - 1].ws.push(...s.ws); } else a.push(s); return a; }, []);
-      }
-      for (const sg of segs){
-        const t = segs.length > 1 ? joinText(sg.ws) : text, sc = boxOf(sg.ws);
-        const fit = segs.length > 1 ? edFitFont(P, sc, t, { fams: [fit0.fam], weights: [sg.bold ? 700 : 400] }) : fit0;
-        out.push(edScanRun(P, sc, t, fit));
-      }
-    }
-  }
-  return out;
+/* Bấm Hủy khi đang đọc: bộ nhận dạng bị tắt nên lời hứa không trả về nữa → thoát bằng cờ hủy */
+function edCancelable(p){
+  return new Promise((res, rej) => {
+    const t = setInterval(() => { if (cancelExport){ clearInterval(t); if (ocrWorker){ ocrWorker.terminate().catch(() => {}); ocrWorker = null; ocrLang = ''; } if (edAltW){ edAltW.terminate().catch(() => {}); edAltW = null; } rej(new Error('Đã hủy')); } }, 200);
+    p.then(v => { clearInterval(t); res(v); }, e => { clearInterval(t); rej(e); });
+  });
 }
-function edScanRun(P, sc, text, fit){
-  const { S, vp } = P.ocr, { x0, x1, y0, y1, base } = sc;
-  {
-    {
-      const [px, py] = vp.convertToPdfPoint(x0, base), size = fit.px / S;
-      const asc = clamp((base - y0) / S / size, 0.5, 1.6), desc = Math.min(-0.08, -(y1 - base) / S / size);
-      return { id: ++ED.uid, P, scan: sc, v: { x: x0 / S, base: base / S }, vr: P.ocr.rot, x: px, y: py, w: (x1 - x0) / S, size, hs: 1, asc, desc, ps: '', cls: ED.fonts.get(fit.fam)?.cls || 'serif',
-        orig: text, text, fam: fit.fam, bold: fit.bold, italic: false, color: null, bg: null, sampled: false,
-        o: { fam: fit.fam, bold: fit.bold, italic: false, size, color: null } };
+/* Trang lẫn chữ thật: che các chữ đã sửa trực tiếp được để khỏi nhận dạng trùng */
+function edBlankReal(P, O){
+  if (P.hidden || P.badText) return;
+  for (const r of ED.runs.values()) if (r.P === P && !r.scan && !r.isNew){
+    const s = r.o.size, a = edPdfPt(r, -0.5, r.desc * s), b = edPdfPt(r, r.w + 0.5, r.asc * s), p = O.vp.convertToViewportPoint(...a), q = O.vp.convertToViewportPoint(...b);
+    const x0 = clamp(Math.floor(Math.min(p[0], q[0])), 0, O.W), x1 = clamp(Math.ceil(Math.max(p[0], q[0])), 0, O.W);
+    for (let y = clamp(Math.floor(Math.min(p[1], q[1])), 0, O.H), e = clamp(Math.ceil(Math.max(p[1], q[1])), 0, O.H); y < e; y++) O.ocr.fill(255, y * O.W + x0, y * O.W + x1);
+  }
+}
+/* Điểm cách gốc đoạn chữ (dx dọc theo dòng, dy vuông góc) → tọa độ PDF, kể cả chữ xoay 90/180/270° */
+function edPdfPt(r, dx, dy){ const t = (r.ang || 0) * Math.PI / 180, c = Math.cos(t), s = Math.sin(t); return [r.x + dx * c - dy * s, r.y + dx * s + dy * c]; }
+/* Nhận dạng riêng 1 vùng người dùng khoanh (khung theo trang đang hiển thị, đơn vị px) */
+async function edOcrRegion(P, bx){
+  const pick = await edOcrLangValue(); if (!pick) return; const lang = pick === 'vie+eng' ? 'vie' : pick;
+  showBusy('Đang nhận dạng vùng đã khoanh…'); cancelExport = false; $('#busyCancel').classList.remove('hidden');
+  try {
+    if (!P.ocr) { P.ocr = await edOcrPrep(P, P.rot); }
+    const O = P.ocr, p = O.vp.convertToViewportPoint(...P.vp.convertToPdfPoint(bx.x0, bx.y0)), q = O.vp.convertToViewportPoint(...P.vp.convertToPdfPoint(bx.x1, bx.y1));
+    const s = { x0: clamp(Math.floor(Math.min(p[0], q[0])), 0, O.W), y0: clamp(Math.floor(Math.min(p[1], q[1])), 0, O.H), x1: clamp(Math.ceil(Math.max(p[0], q[0])), 0, O.W), y1: clamp(Math.ceil(Math.max(p[1], q[1])), 0, O.H) };
+    ocrLog = m => { if (m.status !== 'recognizing text') setBusy(0.2, 'Đang tải bộ nhận dạng…'); };
+    const w = await edCancelable(getOcr(lang)), zm = Math.min(3, 5000 / Math.max(s.x1 - s.x0, s.y1 - s.y0)), z0 = Math.min(zm, edZoom(O)), tries = [[z0, false], [Math.min(zm, z0 * 1.4), false], [z0, true]];
+    if (pick === 'vie+eng') tries.push([z0, false, true]);
+    let best = [];
+    for (const [z, inv, en] of tries){ // hai mức phóng, chữ sáng nền tối, rồi Việt + Anh
+      const cr = edCrop(O, s), c = mk(cr.width * z + 60, cr.height * z + 60), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high';
+      if (inv) x.filter = 'invert(1)'; x.drawImage(cr, 30, 30, cr.width * z, cr.height * z); x.filter = 'none';
+      const ls = edOcrLines(await edCancelable(edRecog(en ? await edAlt() : w, c, 6)), () => ({ z, dx: 30, dy: 30, sx: s.x0, sy: s.y0 }));
+      if (edConf(ls) > edConf(best)){ best = ls; best.inv = inv; }
+      if (edConf(best) > (inv ? 70 : 93)) break;
+    }
+    if (best.inv) for (let y = s.y0; y < s.y1; y++) for (let x = s.x0; x < s.x1; x++){ const i = y * O.W + x; O.clean[i] = 255 - O.clean[i]; O.ocr[i] = 255 - O.ocr[i]; }
+    if (best.inv) best.forEach(l => { l.cell = Object.assign({ inv: true }, s); });
+    const runs = edOcrRuns(best, P, true);
+    if (!runs.length) toast('Không đọc được chữ trong vùng này. Hãy khoanh sát chữ hơn hoặc đổi ngôn ngữ.');
+    else {
+      for (const r of [...ED.runs.values()]) if (r.P === P && r.scan && !runChanged(r)){ const cx = (r.scan.x0 + r.scan.x1) / 2, cy = (r.scan.y0 + r.scan.y1) / 2; if (cx > s.x0 && cx < s.x1 && cy > s.y0 && cy < s.y1){ r.el.remove(); ED.runs.delete(r.id); } }
+      runs.forEach(r => { ED.runs.set(r.id, r); P.layer.appendChild(edMakeBox(r)); });
+      toast(`✔ Đã nhận dạng ${runs.length} đoạn chữ trong vùng`, 'ok');
+    }
+  } catch(e){ if (!cancelExport){ console.error(e); toast('Lỗi nhận dạng chữ: ' + (e.message || e), 'err'); } }
+  finally { ocrLog = null; hideBusy(); if (ocrWorker) ocrWorker.setParameters({ tessedit_pageseg_mode: '3' }).catch(() => {}); edCount(); }
+}
+/* Đo kiểu chữ của 1 từ: độ dày nét và độ nghiêng */
+function edWordStyle(O, b){
+  const x0 = Math.max(1, Math.floor(b.x0)), x1 = Math.min(O.W - 1, Math.ceil(b.x1)), y0 = Math.max(1, Math.floor(b.y0)), y1 = Math.min(O.H - 1, Math.ceil(b.y1)), h = y1 - y0;
+  let area = 0; const pts = [];
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++){ const i = y * O.W + x; if (!edInk(O, i)) continue; area++; pts.push(x, y); }
+  const proj = sh => { const m = new Uint16Array(x1 - x0 + 2 * h + 2); for (let k = 0; k < pts.length; k += 2) m[Math.round(pts[k] - x0 + h * 0.5 - (y1 - pts[k + 1]) * sh + h * 0.5)]++; let s = 0; for (const v of m) s += v * v; return s; };
+  // độ dày nét đứng: trung vị bề rộng các vệt mực theo hàng ngang (tính cả điểm xám nên chính xác dưới 1 điểm ảnh)
+  const rs = []; for (let y = y0; y < y1; y++){ let s = 0; for (let x = x0 - 1; x <= x1; x++){ const v = 255 - O.ocr[y * O.W + x]; if (v > 60 && x < x1) s += v / 255; else if (s){ rs.push(s); s = 0; } } }
+  rs.sort((a, b) => a - b);
+  let it = 0; if (area > 40 && x1 - x0 > h * 0.8){ const a0 = proj(0); it = Math.max(proj(0.16), proj(0.22), proj(0.28)) / a0; }
+  return { sw: rs[Math.floor(rs.length * 0.45)] || 0, it };
+}
+/* Biến các dòng nhận dạng thành đoạn sửa được: tách theo cột/ô, chữ viết, đậm, nghiêng, gạch chân; font và cỡ thống nhất theo cả trang */
+function edOcrRuns(lines, P, region){
+  const O = P.ocr, { W, H } = O, groups = [], wsc = t => /[\p{L}]/u.test(t) ? scriptOf(t) : null;
+  const joinText = ws => {
+    let text = '', prev = null;
+    for (const w of ws){
+      if (prev){ const tight = RX_NOSPACE.test(text.slice(-1)) && RX_NOSPACE.test(w.text[0]); if (!tight || w.x0 - prev.x1 > w.lh * 0.35) text += ' '; }
+      text += w.text; prev = w;
+    }
+    return text.normalize('NFC');
+  };
+  for (const ln of lines){
+    const lh = Math.max(4, ln.rh); let g = null;
+    for (const w of ln.words){
+      w.lh = lh; const s = wsc(w.text);
+      if (g && w.x0 - g.x1 < lh * 1.1 && !(s && g.sc && s !== g.sc)){ g.words.push(w); g.x1 = Math.max(g.x1, w.x1); g.sc = g.sc || s; }
+      else groups.push(g = { words: [w], x1: w.x1, sc: s, ln, lh });
     }
   }
+  const boxOf = (ws, ln) => {
+    let x0 = Math.min(...ws.map(w => w.x0)), x1 = Math.max(...ws.map(w => w.x1)), y0 = Math.min(...ws.map(w => w.y0)), y1 = Math.max(...ws.map(w => w.y1));
+    const t = edInkBox(O, { x0: Math.floor(x0) - 1, y0: Math.floor(y0) - 1, x1: Math.ceil(x1) + 1, y1: Math.ceil(y1) + 1 }); if (t){ x0 = t.x0; x1 = t.x1; y0 = t.y0; y1 = t.y1; }
+    let base = ln.bl ? ln.bl.y0 + (x0 - ln.bl.x0) * (ln.bl.y1 - ln.bl.y0) / (ln.bl.x1 - ln.bl.x0) : y1 - (y1 - y0) * 0.2;
+    if (!(base > y0 && base <= y1 + 2)) base = y1 - (y1 - y0) * 0.2;
+    return { x0, x1, y0, y1, base, inv: !!(ln.cell && ln.cell.inv) };
+  };
+  const good = groups.filter(g => {
+    g.text = joinText(g.words); const n = g.text.replace(/\s/g, '').length;
+    g.conf = g.words.reduce((s, w) => s + w.conf * w.text.length, 0) / g.words.reduce((s, w) => s + w.text.length, 0);
+    // bỏ "chữ rác" do logo, chữ ký, hoa văn
+    if (!/[\p{L}\p{N}]/u.test(g.text) || g.conf < (g.ln.cell || region ? 30 : 45) || (n <= 3 && g.conf < (g.ln.cell || region ? 40 : 75)) || (n <= 7 && !g.ln.cell && !region && g.conf < 70)) return false;
+    g.box = boxOf(g.words, g.ln); return g.box.y1 - g.box.y0 > O.S * 2;
+  });
+  // font của trang: các đoạn dài bỏ phiếu
+  const votes = new Map();
+  for (const g of [...good].filter(g => scriptOf(g.text) === 'latin').sort((a, b) => b.text.length - a.text.length).slice(0, 24)){
+    const all = edFitFont(P, g.box, g.text, { fams: SCRIPT_FONTS.latin.filter(fontAvailable), all: true });
+    for (const [f, s] of all) votes.set(f, (votes.get(f) || 0) + s * g.text.length);
+  }
+  const main = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0];
+  // đậm/thường: độ dày nét so với cỡ chữ, tách 2 nhóm trên cả trang
+  const val = [];
+  for (const g of good){
+    g.fit = edFitFont(P, g.box, g.text, scriptOf(g.text) === 'latin' && main ? { fams: [main] } : {});
+    for (const w of g.words){ const a = /[\p{L}\p{N}]/u.test(w.text); w.st = a ? edWordStyle(O, w) : null; if (a && w.st.sw){ w.rel = w.st.sw / g.fit.px; val.push([w.rel, w.text.length]); } }
+  }
+  val.sort((a, b) => a[0] - b[0]);
+  let thr = null, tw = val.reduce((s, v) => s + v[1], 0), ts = val.reduce((s, v) => s + v[0] * v[1], 0), aw = 0, as = 0, bestV = 0;
+  for (let i = 0; i < val.length - 1; i++){ aw += val[i][1]; as += val[i][0] * val[i][1]; const bw = tw - aw, m1 = as / aw, m2 = (ts - as) / bw, v = aw * bw * (m2 - m1) ** 2; if (v > bestV){ bestV = v; thr = m2 / m1 > 1.24 && Math.min(aw, bw) / tw > 0.02 ? (m1 + m2) / 2 : null; } }
+  const boldW = good.reduce((s, g) => s + (g.fit.bold ? 1 : -1) * g.text.length, 0) > 0;
+  const segs = [];
+  for (const g of good){
+    const W2 = g.words, st = W2.map(w => w.st ? { b: thr ? w.rel > thr : boldW, i: w.st.it > 1.18 && w.text.length > 2 } : null);
+    const an = W2.map(w => w.text.replace(/[^\p{L}\p{N}]/gu, '').length);
+    for (let i = 0; i < st.length; i++) if (st[i] && an[i] <= 2){ const p = st[i - 1], q = st.slice(i + 1).find(Boolean); if (p && q && p.b === q.b) st[i].b = p.b; else if (!p && q && i === 0) st[i].b = q.b; if (p) st[i].i = p.i; }
+    // từ ngắn đo kém chính xác: sát ngưỡng, hoặc kết thúc nhãn bằng dấu ":" thì theo từ đứng trước ("hiện tại:", "Đơn vị:")
+    if (thr) for (let i = 1; i < st.length; i++) if (st[i] && st[i - 1] && an[i] <= 4 && (/:$/.test(W2[i].text) || Math.abs(W2[i].rel / thr - 1) < 0.1)) st[i].b = st[i - 1].b;
+    for (let i = 0; i < st.length; i++) if (!st[i]) st[i] = (i && /^[-–•*+]$/.test(W2[i].text) === false ? st[i - 1] : st.slice(i + 1).find(Boolean)) || st[i - 1] || { b: g.fit.bold, i: false };
+    W2.forEach((w, i) => { w.u = edUnderlined(O, w, g); });
+    for (let i = 1; i < W2.length; i++) if (!an[i]) W2[i].u = W2[i - 1].u && W2[i].u;
+    let s = null;
+    W2.forEach((w, i) => { if (s && s.b === st[i].b && s.i === st[i].i && s.u === w.u) s.ws.push(w); else segs.push(s = { ws: [w], ...st[i], u: w.u, g }); });
+  }
+  const italics = segs.filter(s => s.i).reduce((n, s) => n + s.ws.length, 0), nW = good.reduce((n, g) => n + g.words.length, 0);
+  if (italics < nW * 0.6) for (const s of segs) if (s.i && s.ws.length === 1 && s.ws[0].st && s.ws[0].st.it < 1.3) s.i = false;
+  // ghép lại các đoạn liền kề đã thành cùng kiểu
+  const merged = []; for (const s of segs){ const p = merged[merged.length - 1]; if (p && p.g === s.g && p.b === s.b && p.i === s.i && p.u === s.u) p.ws.push(...s.ws); else merged.push(s); }
+  for (const s of merged){
+    s.text = joinText(s.ws); s.box = boxOf(s.ws, s.g.ln);
+    s.fit = edFitFont(P, s.box, s.text, { fams: [s.g.fit.fam], weights: [s.b ? 700 : 400], italic: s.i });
+    s.conf = s.ws.reduce((a, w) => a + w.conf * w.text.length, 0) / s.ws.reduce((a, w) => a + w.text.length, 0);
+  }
+  // cỡ chữ: các đoạn gần bằng nhau lấy chung 1 cỡ (theo trung vị), đoạn ngắn theo cỡ của dòng
+  for (const s of merged) s.pt = (s.text.length < 5 && s.fit.pxH ? Math.sqrt(s.fit.px * s.fit.pxH) : s.fit.px) / O.S;
+  for (const s of merged) if (s.text.length < 3 && s.fit.pxH) s.pt = s.fit.pxH / O.S;
+  const long = merged.filter(s => s.text.length >= 5).sort((a, b) => a.pt - b.pt), cl = [];
+  for (const s of long){ const c = cl[cl.length - 1]; if (c && s.pt < c.a * 1.13) c.v.push(s); else cl.push({ a: s.pt, v: [s] }); }
+  for (const c of cl){ const v = c.v.flatMap(s => Array(Math.min(40, s.text.length)).fill(s.pt)).sort((a, b) => a - b); c.m = Math.round(v[v.length >> 1] * 10) / 10; }
+  for (const s of merged){ let b = null; for (const c of cl){ const r = Math.abs(Math.log(s.pt / c.m)); if (!b || r < b.r) b = { r, m: c.m }; } if (b && b.r < (s.text.length < 5 ? 0.3 : 0.1)) s.pt = b.m; }
+  return merged.map(s => edScanRun(P, s));
+}
+function edUnderlined(O, w, g){
+  const y0 = Math.round(g.box.base) + 1, y1 = Math.min(O.H, Math.round(g.box.base + g.lh * 0.35)), x0 = Math.floor(w.x0), x1 = Math.ceil(w.x1);
+  let on = 0; for (let x = x0; x < x1; x++) for (let y = y0; y < y1; y++) if (O.lines[y * O.W + x] === 1){ on++; break; }
+  if (on < (x1 - x0) * 0.8) return false;
+  let far = 0, n = 0; const L = g.box.x0, R = g.box.x1, e = Math.round(g.lh * 1.5); // đường kẻ bảng kéo dài quá chữ → không phải gạch chân
+  for (let x = Math.max(0, L - e); x < Math.min(O.W, R + e); x++){ if (x > L - 4 && x < R + 4) continue; n++; for (let y = y0; y < y1; y++) if (O.lines[y * O.W + x] === 1){ far++; break; } }
+  return far < n * 0.3;
+}
+function edScanRun(P, s){
+  const { S, vp, rot } = P.ocr, sc = s.box, size = s.pt, [px, py] = vp.convertToPdfPoint(sc.x0, sc.base);
+  const asc = clamp((sc.base - sc.y0) / S / size, 0.5, 1.6), desc = Math.min(-0.08, -(sc.y1 - sc.base) / S / size), fam = s.fit.fam;
+  if (s.u) sc.under = true;
+  return { id: ++ED.uid, P, scan: sc, conf: s.conf, v: { x: sc.x0 / S, base: sc.base / S }, vr: rot, ang: rot, x: px, y: py, w: (sc.x1 - sc.x0) / S, size, hs: 1, asc, desc, ps: '', cls: ED.fonts.get(fam)?.cls || 'serif',
+    orig: s.text, text: s.text, fam, bold: s.b, italic: s.i, underline: s.u, color: null, bg: null, sampled: false,
+    o: { fam, bold: s.b, italic: s.i, underline: s.u, size, color: null } };
 }
 /* Dò font: thử vẽ chữ bằng các font ứng viên, so hình với chữ trên ảnh scan, chọn font khớp nhất */
 function edFitFont(P, sc, text, opt = {}){
@@ -5975,26 +6388,27 @@ function edFitFont(P, sc, text, opt = {}){
   const bx = Math.max(0, Math.floor(sc.x0) - pad), by = Math.max(0, Math.floor(sc.y0) - pad);
   const bw = Math.min(src.width - bx, Math.ceil(sc.x1 - sc.x0) + 2 * pad), bh = Math.min(src.height - by, Math.ceil(sc.y1 - sc.y0) + 2 * pad);
   const fallbackPx = (sc.base - sc.y0) / 0.75;
-  if (bw < 3 || bh < 3) return { fam: cands[0], bold: false, px: fallbackPx };
+  if (bw < 3 || bh < 3) return opt.all ? [] : { fam: cands[0], bold: false, px: fallbackPx };
   const d = src.getContext('2d', { willReadFrequently: true }).getImageData(bx, by, bw, bh).data, n = bw * bh, L = new Float32Array(n);
-  for (let i = 0; i < n; i++) L[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114;
+  const O = P.ocr;
+  for (let i = 0; i < n; i++) L[i] = O.clean ? O.ocr[(by + (i / bw | 0)) * O.W + bx + i % bw] : d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114;
   const sorted = Float32Array.from(L).sort(), lo = sorted[Math.floor(n * 0.04)], hi = sorted[Math.floor(n * 0.9)];
-  if (hi - lo < 40) return { fam: cands[0], bold: false, px: fallbackPx };
+  if (hi - lo < 40) return opt.all ? [] : { fam: cands[0], bold: false, px: fallbackPx };
   const th = (lo + hi) / 2, ink = new Uint8Array(n);
   for (let i = 0; i < n; i++) ink[i] = L[i] < th;
   const tc = mk(bw, bh), tx = tc.getContext('2d', { willReadFrequently: true });
-  let best = null;
+  let best = null; const every = new Map(), itc = opt.italic ? 'italic ' : '';
   for (const fam of cands) for (const wt of opt.weights || [400, 700]){
-    tx.font = `${wt} 100px "${fam}", sans-serif`;
+    tx.font = `${itc}${wt} 100px "${fam}", sans-serif`;
     const mt = tx.measureText(text), w100 = mt.actualBoundingBoxLeft + mt.actualBoundingBoxRight;
     if (!(w100 > 0)) continue;
     const px = (sc.x1 - sc.x0) / (w100 / 100), asc = mt.actualBoundingBoxAscent / 100 * px;
-    tx.clearRect(0, 0, bw, bh); tx.font = `${wt} ${px}px "${fam}", sans-serif`; tx.fillStyle = '#000';
+    tx.clearRect(0, 0, bw, bh); tx.font = `${itc}${wt} ${px}px "${fam}", sans-serif`; tx.fillStyle = '#000';
     tx.fillText(text, sc.x0 - bx + mt.actualBoundingBoxLeft / 100 * px, sc.base - by);
     const a = tx.getImageData(0, 0, bw, bh).data;
     let inter = 0, uni = 0;
     for (let i = 0; i < n; i++){ const t = a[i * 4 + 3] > 110; if (t && ink[i]) inter++; if (t || ink[i]) uni++; }
-    let score = uni ? inter / uni : 0;
+    let score = uni ? inter / uni : 0; every.set(fam, Math.max(every.get(fam) || 0, score));
     const ratio = asc / Math.max(1, sc.base - sc.y0);
     if (ratio < 0.7 || ratio > 1.4) score *= 0.6;
     // Ưu tiên font thông dụng nhất (đứng đầu danh sách); mực scan thường loang nên phải hơn rõ mới tính là đậm;
@@ -6004,8 +6418,9 @@ function edFitFont(P, sc, text, opt = {}){
       if (/muol|moul/i.test(fam)) score *= 0.85;
       if (wt === 700) score *= 0.87;
     } else if (wt === 700) score *= 0.95;
-    if (!best || score > best.score) best = { fam, bold: wt === 700, px, score };
+    if (!best || score > best.score) best = { fam, bold: wt === 700, px, score, pxH: (sc.base - sc.y0) / (mt.actualBoundingBoxAscent / 100 || 1) };
   }
+  if (opt.all) return [...every];
   if (!best) return { fam: cands[0], bold: false, px: fallbackPx };
   if (!ED.fonts.has(best.fam)) ED.fonts.set(best.fam, { cls: 'sans', common: true });
   return best;
@@ -6074,13 +6489,15 @@ async function edScanPatch(doc, page, r, text){
   const P = r.P, src = P.ocr.canvas, S = P.ocr.S, sc = r.scan, W = src.width, H = src.height, lh = sc.y1 - sc.y0;
   const T = text.trim() ? edTextCanvas(r, text, S) : null;
   const e = Math.max(2, Math.round(lh * 0.1));
-  const er = { L: sc.x0 - e, T: sc.y0 - e, R: sc.x1 + e, B: sc.y1 + e }; // vùng xóa chữ cũ
+  const er = { L: sc.x0 - e, T: sc.y0 - e, R: sc.x1 + e, B: Math.max(sc.y1 + e, sc.under ? Math.ceil(sc.base + lh * 0.45) : 0) }; // vùng xóa chữ cũ
   const ox = sc.x0 + (T ? T.inkLeft + alignDx(r, T.adv / S) * S : 0); // gốc vẽ chữ mới: mép trái nét chữ trùng chữ cũ (+ căn lề)
   let L = er.L, Tp = er.T, R = er.R, B = er.B;
   if (T){ L = Math.min(L, ox - T.left); R = Math.max(R, ox - T.left + T.w); Tp = Math.min(Tp, sc.base - T.asc); B = Math.max(B, sc.base - T.asc + T.h); }
   L = clamp(Math.floor(L), 0, W - 1); Tp = clamp(Math.floor(Tp), 0, H - 1); R = clamp(Math.ceil(R), L + 1, W); B = clamp(Math.ceil(B), Tp + 1, H);
   const m = Math.max(4, Math.round(lh * 0.6)), RL = Math.max(0, L - m), RT = Math.max(0, Tp - m), RR = Math.min(W, R + m), RB = Math.min(H, B + m);
   const rw = RR - RL, rh = RB - RT, img = src.getContext('2d', { willReadFrequently: true }).getImageData(RL, RT, rw, rh), d = img.data;
+  const flip = () => { if (sc.inv) for (let i = 0; i < d.length; i++) if (i % 4 < 3) d[i] = 255 - d[i]; }; flip();
+  const Ln = P.ocr.lines, isLine = (x, y) => Ln && !(sc.under && Ln[(y + RT) * W + x + RL] === 1) && Ln[(y + RT) * W + x + RL];
   const bg = edBgEstimate(d, rw, rh, Math.max(2, Math.round(lh * 0.22)));
   const lum = (a, i) => a[i] * 0.299 + a[i + 1] * 0.587 + a[i + 2] * 0.114;
   // đánh dấu nét mực trong vùng xóa (nới thêm 1px cho sạch viền)
@@ -6088,9 +6505,13 @@ async function edScanPatch(doc, page, r, text){
   for (let y = er.T - RT; y < er.B - RT; y++) for (let x = er.L - RL; x < er.R - RL; x++){
     if (x < 0 || y < 0 || x >= rw || y >= rh) continue;
     const i = (y * rw + x) * 4;
-    if (lum(bg, i) - lum(d, i) > 14) for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) if (xx >= 0 && yy >= 0 && xx < rw && yy < rh) mask[yy * rw + xx] = 1;
+    if (!isLine(x, y) && lum(bg, i) - lum(d, i) > 14) for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) if (xx >= 0 && yy >= 0 && xx < rw && yy < rh && !isLine(xx, yy)) mask[yy * rw + xx] = 1;
   }
-  for (let k = 0; k < mask.length; k++) if (mask[k]){ const i = k * 4; d[i] = bg[i]; d[i + 1] = bg[i + 1]; d[i + 2] = bg[i + 2]; }
+  // nền ước lượng lấy điểm sáng nhất nên hơi sáng hơn giấy thật: trừ độ lệch trung vị và rắc lại hạt giấy của vùng quanh đó
+  const free = []; for (let k = 0; k < mask.length; k++) if (!mask[k] && lum(bg, k * 4) - lum(d, k * 4) < 26) free.push(k * 4);
+  const med = [0, 1, 2].map(c => { const v = free.map(i => d[i + c] - bg[i + c]).sort((a, b) => a - b); return v[v.length >> 1] || 0; });
+  for (let k = 0; k < mask.length; k++) if (mask[k]){ const i = k * 4, q = free.length ? free[Math.random() * free.length | 0] : -1; for (let c = 0; c < 3; c++) d[i + c] = bg[i + c] + med[c] + (q < 0 ? 0 : (d[q + c] - bg[q + c] - med[c]) * 0.6); }
+  flip();
   const pc = mk(R - L, B - Tp), px = pc.getContext('2d');
   const full = mk(rw, rh); full.getContext('2d').putImageData(img, 0, 0);
   px.drawImage(full, RL - L, RT - Tp);
@@ -6161,7 +6582,7 @@ function edScanContent(b, runs){
     let remove;
     if (known && tm){
       const T = mul(tm, ctm), px = T[2] * rise + T[4], py = T[3] * rise + T[5];
-      remove = runs.some(r => Math.abs(py - r.y) < r.o.size * 0.35 && px >= r.x - 0.8 && px <= r.x + r.w - 0.2);
+      remove = runs.some(r => { const t = (r.ang || 0) * Math.PI / 180, c = Math.cos(t), s = Math.sin(t), dx = px - r.x, dy = py - r.y, a = dx * c + dy * s; return Math.abs(dy * c - dx * s) < r.o.size * 0.35 && a >= -0.8 && a <= r.w - 0.2; });
     } else {
       remove = prevRemoved && !fontChanged;
       if (!remove && prevRemoved) throw new Error('unsafe'); // chữ phía sau sẽ bị dịch chỗ → không xóa trang này
@@ -6252,7 +6673,7 @@ async function edVerify(bytes, stripped){
     for (const P of stripped.keys()){
       const tc = await (await pj.getPage(P.n)).getTextContent(), all = sq(tc.items.map(i => i.str).join(''));
       const keep = [...ED.runs.values()].filter(r => r.P === P && !r.isNew && !r.scan && !runChanged(r));
-      if (!keep.every(r => all.includes(sq(r.orig)))) bad.push(P);
+      if (!keep.every(r => all.includes(sq(r.raw ?? r.orig)))) bad.push(P);
     }
   } catch(e){ console.warn('verify', e); return [...stripped.keys()]; }
   finally { pj.destroy(); }
@@ -6296,7 +6717,7 @@ async function edSave(){
     const col = h => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
     // 1) Xóa chữ cũ khỏi nội dung các trang có sửa
     for (const P of new Set(changes.map(r => r.P))){
-      const old = changes.filter(r => r.P === P && !r.isNew && !r.scan);
+      const old = changes.filter(r => r.P === P && !r.isNew && (!r.scan || P.hidden)); // lớp chữ ẩn dưới ảnh scan: bỏ luôn chữ cũ
       if (!old.length) continue;
       try { const st = edStripPage(doc, pages[P.n - 1], old); if (st) stripped.set(P, st); } catch(e){ console.warn('strip', e); }
     }
@@ -6309,22 +6730,23 @@ async function edSave(){
       if (r.scan){ await edScanPatch(doc, page, r, text); continue; } // chữ trên ảnh scan
       if (!r.isNew){
         const s = r.o.size;
-        page.drawRectangle({ x: r.x - 0.6, y: r.y + r.desc * s - 0.6, width: r.w + 1.2, height: (r.asc - r.desc) * s + 1.2, color: col(r.bg) });
+        const [qx, qy] = edPdfPt(r, -0.6, r.desc * s - 0.6);
+        page.drawRectangle({ x: qx, y: qy, rotate: window.PDFLib.degrees(r.ang || 0), width: r.w + 1.2, height: (r.asc - r.desc) * s + 1.2, color: col(r.bg) });
       }
       if (!text.trim()) continue;
       // Chữ cần dựng hình phức tạp (Khmer, Thái, Ả Rập…) hoặc chữ thêm trên trang scan: vẽ bằng trình duyệt cho đúng
-      if (RX_COMPLEX.test(text) || r.P.scan || r.v) await edDrawTextImage(doc, page, r, text);
+      if (RX_COMPLEX.test(text) || (r.P.scan && r.isNew) || (r.v && !r.ang)) await edDrawTextImage(doc, page, r, text);
       else {
-        const font = await edGetFont(doc, r, text, local, cache, report), tw = font.widthOfTextAtSize(text, r.size), words = text.split(/ +/).filter(Boolean);
+        const font = await edGetFont(doc, r, text, local, cache, report), tw = font.widthOfTextAtSize(text, r.size), words = text.split(/ +/).filter(Boolean), rotate = window.PDFLib.degrees(r.ang || 0);
         let adv = tw;
         if (r.align === 'justify' && r.w > tw && words.length > 1){ // căn đều: đặt từng từ, giãn khoảng cách
           const wds = words.map(w => font.widthOfTextAtSize(w, r.size)), gap = (r.w - wds.reduce((a, b) => a + b, 0)) / (words.length - 1);
-          let xx = r.x; words.forEach((w, i) => { page.drawText(w, { x: xx, y: r.y, size: r.size, font, color: col(r.color) }); xx += wds[i] + gap; });
+          let xx = 0; words.forEach((w, i) => { const p = edPdfPt(r, xx, 0); page.drawText(w, { x: p[0], y: p[1], rotate, size: r.size, font, color: col(r.color) }); xx += wds[i] + gap; });
           adv = r.w;
-        } else page.drawText(text, { x: r.x + alignDx(r, tw), y: r.y, size: r.size, font, color: col(r.color) });
+        } else page.drawText(text, { x: edPdfPt(r, alignDx(r, tw), 0)[0], y: edPdfPt(r, alignDx(r, tw), 0)[1], rotate, size: r.size, font, color: col(r.color) });
         if (r.underline){
-          const x0 = r.x + (r.align === 'justify' ? 0 : alignDx(r, tw)), uy = r.y - r.size * 0.11;
-          page.drawLine({ start: { x: x0, y: uy }, end: { x: x0 + adv, y: uy }, thickness: Math.max(0.5, r.size * 0.055), color: col(r.color) });
+          const x0 = r.align === 'justify' ? 0 : alignDx(r, tw), p0 = edPdfPt(r, x0, -r.size * 0.11), p1 = edPdfPt(r, x0 + adv, -r.size * 0.11);
+          page.drawLine({ start: { x: p0[0], y: p0[1] }, end: { x: p1[0], y: p1[1] }, thickness: Math.max(0.5, r.size * 0.055), color: col(r.color) });
         }
       }
     }
@@ -6393,13 +6815,19 @@ $('#edClose').addEventListener('click', () => { edSelect(null); edSetAdding(fals
 ['#edOpenBtn', '#edPick'].forEach(s => $(s).addEventListener('click', () => $('#edFile').click()));
 $('#edFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) edOpen(f); });
 $('#edSave').addEventListener('click', edSave);
+$('#edOcrBox').addEventListener('click', () => ED.pdf ? edSetRegion(!ED.region) : toast('Hãy mở file PDF trước', 'err'));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && ED.region){ e.preventDefault(); e.stopPropagation(); edSetRegion(false); } }, true);
 $('#edAddBtn').addEventListener('click', () => { if (ED.pdf) edSetAdding(!ED.adding); else toast('Hãy mở file PDF trước', 'err'); });
 $('#edRotL').addEventListener('click', () => ED.pdf ? edRotate(ED.pages, -90) : toast('Hãy mở file PDF trước', 'err'));
 $('#edRotR').addEventListener('click', () => ED.pdf ? edRotate(ED.pages, 90) : toast('Hãy mở file PDF trước', 'err'));
 $('#edOcrAll').addEventListener('click', async () => {
-  for (const P of ED.pages) await edRenderPage(P); // biết hết trang nào là scan
-  const todo = ED.pages.filter(P => P.scan && !P.ocr);
-  edOcrPages(todo.length ? todo : ED.pages.filter(P => P.scan));
+  if (!ED.pdf) return;
+  for (const P of ED.pages) await edRenderPage(P); // biết hết trang nào cần nhận dạng
+  const todo = ED.pages.filter(P => P.scan && !P.ocr), scan = ED.pages.filter(P => P.scan);
+  if (todo.length || scan.length) return void edOcrPages(todo.length ? todo : scan);
+  // file toàn chữ thật mà người dùng vẫn muốn quét: đọc thêm chữ nằm trong hình của trang đang xem
+  const mid = $('#edScroll').getBoundingClientRect(), y = mid.top + mid.height / 2, P = ED.pages.find(p => { const b = p.el.getBoundingClientRect(); return b.top <= y && b.bottom >= y; }) || ED.pages[0];
+  edOcrPages([P]);
 });
 if (localStorage.getItem('ed.ocrLang')) $('#edOcrLang').value = localStorage.getItem('ed.ocrLang');
 $('#edFontMore').addEventListener('click', async () => {
@@ -6430,7 +6858,7 @@ $('#edFontMore').addEventListener('click', async () => {
   wrap.addEventListener('mousedown', e => {
     const layer = e.target.classList.contains('ed-layer') ? e.target : null; if (!layer) return;
     const P = ED.pages.find(p => p.layer === layer); if (!P) return;
-    if (ED.adding){ e.preventDefault(); edAddAt(P, e); } else { edSelect(null); edShapeSelect(null); }
+    if (ED.region){ e.preventDefault(); edRegionDrag(P, e); } else if (ED.adding){ e.preventDefault(); edAddAt(P, e); } else { edSelect(null); edShapeSelect(null); }
   });
   /* ---- Vẽ hình: kéo để vẽ, bấm để chọn, kéo để di chuyển, kéo chấm tròn để đổi cỡ ---- */
   wrap.addEventListener('pointerdown', e => {
