@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ảnh → PDF Scan</title>
 <meta name="description" content="Chuyển nhiều ảnh chụp thành 1 file PDF như máy scan. Xử lý hoàn toàn trên máy.">
-<meta name="theme-color" content="#155e46">
+<meta name="theme-color" content="#f8f5ec">
 <script>/* áp giao diện đã lưu ngay khi mở, tránh nháy màu */
 try { const u = JSON.parse(localStorage.getItem('ui-prefs') || '{}'), r = document.documentElement;
-  if (!u.v && u.accent === '#1f5bd6') u.accent = '';
+  if ((!u.v && u.accent === '#1f5bd6') || (u.v < 27 && u.accent === '#155e46')) u.accent = '';
   if (u.accent) r.style.setProperty('--accent', u.accent);
   if (u.fz) r.style.setProperty('--fz', u.fz / 100);
   if (u.bsz) r.style.setProperty('--bsz', u.bsz);
@@ -756,13 +756,133 @@ body.tool-on .left .side-tools{border-bottom:0}
 .dk-narrow .dock .mg-main .mg-drop{padding-left:20px!important;padding-right:20px!important}
 @media (max-width:760px){body.tool-on .left{border-bottom:0}}
 
+/* ================= Giao diện v27: giấy kem, viền mực =================
+   Viền mực cho ranh giới và nút, bóng cứng chỉ cho tờ giấy chính, nút chính, lớp nổi.
+   Vàng = mục đang mở / trang đang chọn. Màu chủ đạo = nút chính. Ô đã chọn = nền mực. */
+:root{
+  --accent:#1d3fa8; --hl:#ecb200; --hl-t:#16181d; --ink:#16181d; --sh:#16181d; --bw:1.5px;
+  --bg:#f8f5ec; --card:#fbf9f2; --soft:#f3efe4; --soft-2:#e9e4d6; --bed:#ece8dc; --gridc:#e0dacb;
+  --line:#ddd7c8; --line-2:#aaa391; --text:#16181d; --text-2:#33343a; --muted:#5f5c53; --scan:var(--ink);
+  --radius:7px; --r:6px; --shadow:4px 4px 0 var(--sh);
+}
+html[data-theme=dark]{
+  --pri:color-mix(in srgb,var(--accent) 48%,#fff); --pri-d:color-mix(in srgb,var(--accent) 34%,#fff); --pri-50:color-mix(in srgb,var(--accent) 34%,#1a1917);
+  --ink:#8d8776; --sh:#000; --bg:#1a1917; --card:#201f1c; --soft:#282622; --soft-2:#302e29; --bed:#151412; --gridc:#24221e;
+  --line:#38352f; --line-2:#5b564b; --text:#f1ecdf; --text-2:#d3cdbf; --muted:#a59f90; --shadow:4px 4px 0 #000;
+}
+@media (display-mode: window-controls-overlay){body::before{background:var(--bg);color:var(--text);border-bottom:1px solid var(--line)}}
+::selection{background:var(--hl);color:var(--hl-t)}
+.brand h1{font-family:inherit;font-weight:700}
+.logo,.logo svg{width:36px;height:36px}
+/* ranh giới bằng nét mực */
+.topbar{background:var(--bg);border-bottom:var(--bw) solid var(--ink)}
+.left,.right{background:var(--bg)}
+.left{border-right:var(--bw) solid var(--ink)}
+.right{border-left:var(--bw) solid var(--ink)}
+.toolbar,.stage-hint{background:var(--bg)}
+.toolbar.sub{background:var(--bg);border-bottom:var(--bw) solid var(--ink)}
+.dock>.modal-box{background:var(--bg)}
+.dock .preview-head{border-bottom:var(--bw) solid var(--ink)}
+.dock .sig-side{border-left:var(--bw) solid var(--ink)}
+.side-tools{border-bottom:var(--bw) solid var(--ink)}
+.tips{background:var(--soft)}
+/* nút */
+.btn,.icon-btn{border:var(--bw) solid var(--ink);background:var(--card);color:var(--text);font-weight:600}
+.btn:hover,.icon-btn:hover{background:var(--soft-2);border-color:var(--ink)}
+.btn.ghost,.btn.ghost:hover{border-color:transparent}
+.btn.ghost{background:transparent}
+.btn:disabled,.icon-btn:disabled{border-color:var(--line-2)}
+.btn.primary{background:var(--pri);border-color:var(--ink);color:#fff}
+.btn.primary:hover,.btn.primary:active{background:var(--pri-d);border-color:var(--ink)}
+.btn.primary:not(.sm):not(:disabled){box-shadow:2px 2px 0 var(--sh)}
+.btn.primary:not(.sm):not(:disabled):active{transform:translate(2px,2px);box-shadow:none}
+.ed-undo .btn.dd{border-left:0}
+.btn.ghost:disabled{border-color:transparent}
+#btnAdjAuto{background:var(--card);color:var(--text);justify-content:center}
+#btnAdjAuto svg.i{color:var(--text)}
+#btnAdjAuto:hover{background:var(--soft-2)}
+#themePop .tp-row .inline-suffix{flex:none;width:auto;padding-right:7px}
+#themePop .tp-row input.num{width:50px}
+/* nhóm chọn: viền mực, ô đang chọn nền mực */
+.seg,.bv .seg{background:var(--card);border:var(--bw) solid var(--ink);padding:0;gap:0;overflow:hidden;border-radius:var(--r)}
+.seg button{border-radius:0}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button:hover{background:var(--soft-2);color:var(--text)}
+.seg button.on,html[data-theme=dark] .seg button.on{background:var(--ink);color:var(--card);box-shadow:none}
+html[data-theme=dark] .seg button.on{background:#e6e0d1;color:#1a1917}
+html[data-theme=dark] .seg button:not(.on):hover{background:var(--soft-2)}
+.seg button:focus-visible{outline-offset:-3px}
+/* thanh công cụ: mục đang mở tô vàng */
+.side-tools{gap:2px}
+.side-tools .tool{border:var(--bw) solid transparent;color:var(--text);font-weight:500}
+.side-tools .tool svg.i{color:var(--text)}
+.side-tools .tool:hover{background:var(--soft-2);color:var(--text)}
+.side-tools .tool:hover svg.i{color:var(--text)}
+.side-tools .tool.on,.side-tools .tool.on:hover{background:var(--hl);border-color:var(--ink);color:var(--hl-t);font-weight:600}
+.side-tools .tool.on svg.i,.side-tools .tool.on::after{color:var(--hl-t)!important}
+/* thẻ trang */
+.pcard{background:var(--card);border:var(--bw) solid var(--line-2)}
+.pcard:hover{border-color:var(--ink)}
+.pcard.sel{border-color:var(--ink);background:var(--hl);color:var(--hl-t)}
+.pcard.sel .pname{color:var(--hl-t)}
+.pnum{background:#16181d}
+/* bàn làm việc kẻ ô 5 mm */
+.empty,.dock .mg-main,.dock .sig-src{background:linear-gradient(var(--gridc) 1px,transparent 0) 50% 0/19px 19px,linear-gradient(90deg,var(--gridc) 1px,transparent 0) 50% 0/19px 19px,var(--bed)!important}
+.empty{padding:28px}
+.empty .rul{display:none}
+.stage,.dock .ed-scroll{background:var(--bed)}
+.result-wrap canvas{box-shadow:0 0 0 var(--bw) var(--ink),4px 4px 0 var(--bw) var(--sh)}
+/* tờ giấy chính */
+.big-drop,.dock .mg-main:has(.mg-list):not(:has(.mg-item)) .mg-drop,.dock #prFileBox:not(:has(.pr-file)) .mg-drop{border:var(--bw) solid var(--ink);border-radius:9px;background:var(--card);box-shadow:5px 5px 0 var(--sh)}
+.big-drop{padding:44px 40px 40px}
+.big-drop::before,.dock .mg-main:has(.mg-list):not(:has(.mg-item)) .mg-drop::before,.dock #prFileBox:not(:has(.pr-file)) .mg-drop::before{background:none;border:var(--bw) dashed var(--ink);border-radius:5px;inset:13px}
+.big-drop:hover::before,.dock .mg-main:has(.mg-list):not(:has(.mg-item)) .mg-drop:hover::before{border-color:var(--pri);border-style:solid}
+.big-drop .ico svg{width:52px;height:60px;stroke-width:4}
+.big-drop .ico .l{stroke:var(--text)}
+.big-drop .ico .p{stroke:var(--text);fill:none}
+.big-drop h2,.dock .mg-main:not(:has(.mg-item)) .mg-drop b{font-weight:700!important}
+.bd-types{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.bd-types span{border:1px solid var(--ink);border-radius:4px;padding:1px 7px;color:var(--text)}
+.dock .mg-drop{border:var(--bw) dashed var(--ink);background:var(--card)}
+.dock .mg-drop:hover{background:var(--card);border-color:var(--pri);color:var(--text)}
+.dock .mg-drop svg.i,.dk-ico svg.i{color:var(--text)}
+.mg-item{border:var(--bw) solid var(--ink);background:var(--card)}
+.mg-item .no{color:var(--text)}
+.mg-item .acts button,.pr-file{border:1px solid var(--ink)}
+.mg-item .acts button:hover{background:var(--soft-2);color:var(--text);border-color:var(--ink)}
+.pr-sheet{border:1px solid var(--ink)}
+/* ô nhập, thanh trượt đặc bên trái, rỗng bên phải */
+input.num,input[type=text],select,.inline-suffix,.mg-range,.ed-tools input[type=number]{border:var(--bw) solid var(--ink)!important;background:var(--card)}
+.inline-suffix input,.inline-suffix input[type=text]{border:0!important}
+input[type=checkbox],input[type=radio]{accent-color:var(--pri)}
+input[type=range],html[data-theme=dark] input[type=range]{overflow:hidden;padding:0;background:
+  linear-gradient(var(--card) 0 0) 50% 50%/calc(100% - 3px) 3px no-repeat,linear-gradient(var(--ink) 0 0) 50% 50%/100% 6px no-repeat}
+input[type=range]::-webkit-slider-thumb{width:15px;height:15px;border-radius:3px;border:0;background:var(--ink);border-image:linear-gradient(transparent calc(50% - 3px),var(--ink) 0 calc(50% + 3px),transparent 0) fill 0//0 0 0 100vw}
+input[type=range]:hover::-webkit-slider-thumb{background:var(--pri)}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:3px;border:0;background:var(--ink)}
+input[type=range]::-moz-range-progress{height:6px;background:var(--ink)}
+.adj-grp{border-top:1px solid var(--line)}
+.note,html[data-theme=dark] .note{background:var(--soft)!important;border:1px solid var(--line-2)!important;color:var(--text-2)!important}
+.note.warn{background:color-mix(in srgb,var(--hl) 25%,var(--card))!important;border-color:var(--ink)!important}
+.big-drop .bd-acts kbd,.btn kbd,.side-guide kbd,.keys-tb kbd,.save-box kbd{border:1px solid var(--ink);border-radius:4px;background:var(--card);color:var(--text)}
+.side-guide li::marker{color:var(--text)}
+/* lớp nổi */
+.modal:not(.dock)>.modal-box,#themePop,.hist-menu,.cpop,.ed-shapes,#updBar{border:var(--bw) solid var(--ink);box-shadow:var(--shadow);background:var(--card)}
+.modal:not(.dock)>.modal-box{border-radius:9px}
+.toast{background:#16181d;border:var(--bw) solid var(--hl);box-shadow:none}
+.toast.ok{background:#15653a;border-color:#16181d}
+.toast.err{background:#b3261e;border-color:#16181d}
+@media (max-width:1180px){.right{border-left:var(--bw) solid var(--ink);box-shadow:none}}
+@media (max-width:760px){.left{border-right:0;border-bottom:var(--bw) solid var(--ink)}.side-tools{border-bottom:1px solid var(--line)}.empty{padding:14px}.big-drop{padding:34px 26px 30px}}
+.dk-narrow .dock .sig-side{border-left:0;border-top:var(--bw) solid var(--ink)}
+
 </style>
 </head>
 <body>
 
 <header class="topbar">
   <div class="brand">
-    <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="13" fill="#155e46"/><path d="M16 9h23l9 9v37H16z" fill="#fff"/><path d="M39 9l9 9h-9z" fill="#b9d3c8"/><path d="M16 31l10-12 7 7 4-4 11 9z" fill="#5aa88a"/><path d="M22 41h20v3.5H22zM22 48h13v3.5H22z" fill="#155e46"/><rect x="7" y="30" width="50" height="5" rx="2.5" fill="#ee5a2b"/></svg></div>
+    <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="7" y="8" width="55" height="55" rx="11" fill="#16181d"/><rect x="3.5" y="3.5" width="54" height="54" rx="10" fill="#ecb200" stroke="#16181d" stroke-width="4"/><path d="M19 13h15l9 9v24a2 2 0 0 1-2 2H19a2 2 0 0 1-2-2V15a2 2 0 0 1 2-2z" fill="#fffdf6" stroke="#16181d" stroke-width="4" stroke-linejoin="round"/><path d="M30 41V28M24.500 33.500 30 28l5.500 5.500" fill="none" stroke="#1d3fa8" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <div><h1>Ảnh → PDF Scan</h1><small>Quét, gộp và chỉnh PDF ngay trên máy</small></div>
   </div>
   <div class="privacy" title="Ảnh và tài liệu chỉ được xử lý trên máy này, không gửi lên mạng">🔒 Xử lý trên máy, không tải lên mạng</div>
@@ -819,10 +939,10 @@ body.tool-on .left .side-tools{border-bottom:0}
     <div class="empty" id="emptyState">
       <canvas class="rul h"></canvas><canvas class="rul v"></canvas>
       <div class="big-drop" id="bigDrop">
-        <div class="ico"><svg viewBox="0 0 72 60" aria-hidden="true"><path class="l" d="M15 32 9 7a3 3 0 0 1 3-4h48a3 3 0 0 1 3 4l-6 25"/><path class="l" d="M7 32h58a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V35a3 3 0 0 1 3-3zM11 55v3M61 55v3M54 47h6"/><path class="p" d="M20 32l3-20h26l3 20"/><path class="l" d="M28 18h16M27 24h11"/><path class="s" d="M14 40h30"/></svg></div>
+        <div class="ico"><svg viewBox="0 0 48 56" aria-hidden="true"><path class="p" d="M8 3h21l16 16v30a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z"/><path class="l" d="M29 3v12a4 4 0 0 0 4 4h12"/><path class="l" d="M24.500 44V27M16.500 34.500l8-8 8 8"/></svg></div>
         <h2>Kéo thả ảnh hoặc PDF vào đây</h2>
         <p>hoặc bấm để chọn nhiều file cùng lúc. Thả được cả thư mục.</p>
-        <p class="bd-types">JPG · PNG · WEBP · HEIC · PDF · Word · Excel · PowerPoint</p>
+        <p class="bd-types"><span>JPG</span><span>PNG</span><span>HEIC</span><span>PDF</span><span>Word</span><span>Excel</span><span>PowerPoint</span></p>
         <div class="bd-acts"><button class="btn" id="btnPaste" title="Dán ảnh vừa copy (chụp màn hình, ảnh trong Zalo, Word, web…)">📋 Dán ảnh <kbd>Ctrl</kbd> + <kbd>V</kbd></button><button class="btn hidden" id="btnResume">💾 Làm tiếp công việc đã lưu (<span class="n">0</span>)</button></div>
       </div>
     </div>
@@ -6563,13 +6683,13 @@ window.addEventListener('keydown', e => { if (e.key === 'Escape' && document.bod
 matchMedia('(min-width:1181px)').addEventListener('change', e => { if (e.matches) setDrawer(false); });
 
 /* Giao diện: màu chủ đạo, sáng / tối, cỡ chữ, cỡ nút (nhớ cho lần mở sau) */
-const UI_DEF = { v: 25, accent: '#155e46', theme: 'light', fz: 100, bsz: 1 };
-const ACCENTS = [['#155e46', 'Xanh máy scan'], ['#1f5bd6', 'Xanh dương'], ['#1e3a8a', 'Xanh đậm'], ['#0f766e', 'Xanh ngọc'], ['#15803d', 'Xanh lá'], ['#6d28d9', 'Tím'], ['#9f1239', 'Đỏ đô'], ['#c2410c', 'Cam'], ['#374151', 'Xám than']];
+const UI_DEF = { v: 27, accent: '#1d3fa8', theme: 'light', fz: 100, bsz: 1 };
+const ACCENTS = [['#1d3fa8', 'Xanh mực'], ['#155e46', 'Xanh máy scan'], ['#1f5bd6', 'Xanh dương'], ['#0f766e', 'Xanh ngọc'], ['#15803d', 'Xanh lá'], ['#6d28d9', 'Tím'], ['#9f1239', 'Đỏ đô'], ['#c2410c', 'Cam'], ['#374151', 'Xám than']];
 let UI = Object.assign({}, UI_DEF);
 try {
   const u = JSON.parse(localStorage.getItem('ui-prefs') || '{}');
-  if (!u.v && u.accent === '#1f5bd6') delete u.accent;   // màu mặc định của bản cũ → màu mặc định mới
-  Object.assign(UI, u, { v: 25 });
+  if ((!u.v && u.accent === '#1f5bd6') || (u.v < 27 && u.accent === '#155e46')) delete u.accent;   // màu mặc định của bản cũ → màu mặc định mới
+  Object.assign(UI, u, { v: 27 });
 } catch (e) {}
 const darkMq = matchMedia('(prefers-color-scheme: dark)');
 /* Thước đo cm quanh vùng làm việc. Khi xem trang, số đo là kích thước thật trên giấy khi in ra. */
@@ -6610,7 +6730,7 @@ function uiApply(){
   if (UI.bsz > 1) r.dataset.bsz = UI.bsz; else delete r.dataset.bsz;
   const dark = UI.theme === 'dark' || (UI.theme === 'auto' && darkMq.matches);
   if (dark) r.dataset.theme = 'dark'; else delete r.dataset.theme;
-  document.querySelectorAll('meta[name=theme-color]').forEach(m => m.content = dark ? '#171c19' : UI.accent);
+  document.querySelectorAll('meta[name=theme-color]').forEach(m => m.content = dark ? '#1a1917' : '#f8f5ec');
   try { localStorage.setItem('ui-prefs', JSON.stringify(UI)); } catch (e) {}
   drawRulers();
 }
