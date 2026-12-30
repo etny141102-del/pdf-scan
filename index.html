@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ảnh → PDF Scan</title>
 <meta name="description" content="Chuyển nhiều ảnh chụp thành 1 file PDF như máy scan. Xử lý hoàn toàn trên máy.">
-<meta name="theme-color" content="#2563eb">
+<meta name="theme-color" content="#1f5bd6">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -57,7 +57,7 @@ body{display:flex;flex-direction:column;height:100vh}
 @media (display-mode: window-controls-overlay){
   body{padding-top:env(titlebar-area-height,34px);box-sizing:border-box}
   body::before{content:'Ảnh → PDF Scan';position:fixed;top:0;left:0;right:0;height:env(titlebar-area-height,34px);z-index:10000;
-    display:flex;align-items:center;padding-left:14px;background:#2563eb;color:#fff;font-size:13px;font-weight:600;
+    display:flex;align-items:center;padding-left:14px;background:#1f5bd6;color:#fff;font-size:13px;font-weight:600;
     -webkit-app-region:drag;app-region:drag;box-sizing:border-box}
 }
 .toolstrip{display:flex;align-items:center;gap:6px;padding:6px 18px;background:#f8fafc;border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -327,40 +327,223 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
 .note{font-size:12px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 10px}
 @media (max-width:820px){.sig-body{grid-template-columns:1fr;grid-template-rows:1fr auto}.sig-side{border-left:0;border-top:1px solid var(--line);max-height:50vh}}
 
-@media (max-width:1100px){
-  .app{grid-template-columns:240px 1fr 290px}
-  .page-list{grid-template-columns:1fr}
+/* ================= Giao diện v21 =================
+   Phẳng, gọn: 1 màu chính (xanh) chỉ cho nút chính và mục đang chọn; bo góc nhỏ thống nhất;
+   bóng chỉ cho lớp nổi (hộp thoại, menu); một bộ biểu tượng nét mảnh thay emoji. */
+:root{
+  --bg:#f3f4f6; --card:#fff; --line:#e0e3e8; --line-2:#c9ced6; --text:#111827; --muted:#596272;
+  --pri:#1f5bd6; --pri-d:#1849ad; --pri-50:#edf2fc; --ok:#15803d; --danger:#c62828;
+  --radius:6px; --r:5px; --shadow:0 10px 30px rgba(17,24,39,.16); --top-h:52px;
+}
+body{font-size:13.5px;color:var(--text);background:var(--bg)}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+
+.topbar{height:var(--top-h);padding:0 14px;gap:14px}
+.logo{width:30px;height:30px;border-radius:6px;background:var(--pri)}
+.logo svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.brand h1{font-size:15px;font-weight:700}
+.brand small{font-size:11.5px}
+.privacy{background:none;padding:0;border-radius:0;color:var(--muted);font-size:12px;display:flex;align-items:center;gap:5px;margin-left:4px}
+.privacy svg.i{width:14px;height:14px;color:var(--ok)}
+.top-actions{gap:6px;align-items:center}
+.btn{height:32px;padding:0 12px;border-radius:var(--r);border-color:var(--line-2);gap:6px;font-size:13px;transition:background .12s,border-color .12s}
+.btn:hover{background:#f3f4f6;border-color:#b3bac5}
+.btn:active{background:#e8ebef}
+.btn.primary{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.primary:hover{background:var(--pri-d);border-color:var(--pri-d)}
+.btn.primary:active{background:#153f97}
+.btn.sm{height:28px;padding:0 9px;font-size:12.5px;border-radius:var(--r)}
+.btn.block{height:34px}
+.btn.ghost{border-color:transparent}
+.btn.ghost:hover{background:#eceef1;border-color:transparent}
+.btn.danger{color:var(--danger)}
+.btn.danger svg.i{color:var(--danger)}
+.icon-btn{width:32px;height:32px;border-radius:var(--r);border-color:var(--line-2);font-size:15px;color:#374151}
+.icon-btn:hover{background:#f3f4f6}
+.icon-btn svg.i{width:17px;height:17px}
+.ed-undo .btn{border-radius:var(--r) 0 0 var(--r);padding:0 8px}
+.ed-undo .btn.dd{border-radius:0 var(--r) var(--r) 0;padding:0 6px}
+
+.seg{background:#eceef1;border-radius:var(--radius);padding:2px;gap:1px}
+.seg button{border-radius:4px;padding:5px 10px;color:#374151;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;line-height:18px}
+.seg button:hover{color:var(--text);background:rgba(255,255,255,.6)}
+.seg button.on{background:#fff;color:var(--pri);box-shadow:0 0 0 1px var(--line-2);font-weight:600}
+.seg.full button{justify-content:center}
+
+.toolstrip{padding:0 14px;height:38px;gap:2px;background:#fff;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.ts-label{margin-right:8px;font-weight:600;color:var(--muted)}
+.tool{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;border-radius:var(--r);padding:0 10px;height:30px;font-weight:600;color:#374151;white-space:nowrap}
+.tool:hover{background:var(--pri-50);color:var(--pri)}
+
+.app{grid-template-columns:264px 1fr 324px}
+.left,.right{background:#fff}
+.right{padding:0;gap:0}
+.pane-head{padding:10px 12px 8px}
+.pane-head b{font-size:13px}
+.drop-small{margin:0 10px 10px;border:1.5px dashed var(--line-2);border-radius:var(--radius);padding:10px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted)}
+.drop-small .ds-short{display:none}
+.page-list{padding:2px 10px 10px;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pcard{border:1px solid var(--line);border-radius:var(--radius);padding:5px}
+.pcard:hover{border-color:var(--line-2)}
+.pcard.sel{border-color:var(--pri);background:var(--pri-50);box-shadow:none}
+.pthumb{border-radius:3px;background:#eceef1;height:122px}
+.pthumb img{box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+.pnum{border-radius:3px;top:9px;left:9px;background:rgba(17,24,39,.8)}
+.pact button{border-radius:4px;box-shadow:0 0 0 1px var(--line-2);display:grid;place-items:center;color:#374151}
+.pact button svg.i{width:14px;height:14px}
+.badge{border-radius:3px}
+.pane-foot{padding:6px 10px}
+
+.big-drop{border:1.5px dashed var(--line-2);border-radius:8px;padding:38px 28px}
+.big-drop .ico svg{width:44px;height:44px;stroke-width:1.5;color:var(--pri)}
+.big-drop h2{font-size:19px}
+.steps div{border-radius:var(--r);background:#f6f7f9}
+
+.toolbar{padding:8px 12px;gap:6px}
+.toolbar.sub{background:#fafbfc;padding:6px 12px}
+.stage{background:#e7e9ed}
+.result-wrap canvas{box-shadow:0 1px 3px rgba(17,24,39,.16),0 0 0 1px rgba(17,24,39,.06)}
+.stage-loading{border-radius:var(--r)}
+.stage-warn div{border-radius:var(--r);box-shadow:none}
+.cmp-line span{border-radius:4px}
+.cmp-tag{border-radius:3px}
+
+.card{border:0;border-radius:0;border-bottom:1px solid var(--line);padding:12px 14px}
+.card h3{font-size:13.5px;gap:7px;justify-content:flex-start}
+.card h3 small{margin-left:auto}
+.card h3 svg.i{color:var(--muted)}
+.tips{background:#fafbfc}
+.adj-grp{text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--text);border-top:1px solid var(--line)}
+.field label.lb{color:#374151;font-weight:600}
+input.num{border-radius:4px;border-color:var(--line-2)}
+input[type=text],select{border-radius:var(--r);border:1px solid var(--line-2)}
+.inline-suffix{border-radius:var(--r);border-color:var(--line-2)}
+
+.toast{border-radius:var(--r)}
+.modal{background:rgba(17,24,39,.45)}
+.modal-box{border-radius:8px;box-shadow:var(--shadow)}
+.bar{border-radius:3px;height:6px}
+.bar i{background:var(--pri)}
+.preview-head{padding:10px 14px}
+.preview-head h3{font-size:15px;display:flex;align-items:center;gap:7px}
+.preview-head h3 small{margin-left:2px}
+.mg-main{background:#f3f4f6}
+.mg-drop{border:1.5px dashed var(--line-2);border-radius:var(--radius);display:flex;flex-direction:column;align-items:center;gap:3px}
+.mg-drop svg.i{color:var(--pri)}
+.mg-item{border-radius:var(--radius)}
+.mg-item .acts button{border-radius:4px;border-color:var(--line-2);display:grid;place-items:center;color:#374151}
+.mg-thumb{border-radius:3px}
+.ftag{display:inline-block;font-size:10.5px;font-weight:700;padding:0 5px;line-height:16px;border-radius:3px;margin-right:6px;background:#eceef1;color:#374151}
+.ftag.f-pdf{background:#fde8e8;color:#9b1c1c}
+.ftag.f-word{background:#e1ebfb;color:#1d3f9a}
+.ftag.f-excel{background:#dcf3e6;color:#0b5132}
+.ftag.f-powerpoint{background:#fde7d9;color:#8a2c0d}
+.ftag.f-scan{background:var(--pri-50);color:var(--pri)}
+.note{border-radius:var(--r)}
+.opt{border-width:1px;border-radius:var(--radius)}
+.swatches button{border-width:1px;border-radius:var(--r)}
+.hist-menu,.cpop,.ed-shapes{border-radius:var(--radius)}
+.ed-ocr-btn{border-radius:var(--r);box-shadow:none}
+.ed-rot button{border-radius:var(--r);box-shadow:none;display:grid;place-items:center}
+#updBar{border-radius:var(--radius)}
+
+/* Vùng dựng tạm Word / Excel / TXT để chụp thành trang (nằm dưới giao diện, người dùng không thấy) */
+.office-host{position:absolute;left:0;top:0;z-index:-10;background:#fff;color:#000;pointer-events:none}
+.xl-sheet{display:inline-block;background:#fff;font:13px Calibri,"Segoe UI",Arial,sans-serif;color:#000;padding:1px}
+.xl-name{font-weight:700;font-size:14px;margin:0 0 6px}
+.xl-sheet table{border-collapse:collapse}
+.xl-sheet td,.xl-sheet th{border:1px solid #bfc4ca;padding:2px 6px;white-space:nowrap;overflow:hidden;vertical-align:bottom;height:20px}
+.xl-sheet td[data-t="n"]{text-align:right}
+.txt-page{margin:0;padding:72px 76px;width:794px;box-sizing:border-box;white-space:pre-wrap;word-break:break-word;font:14px/1.55 Consolas,"Courier New",monospace;color:#000;background:#fff}
+
+/* Lớp thả file: chọn thả vào trang scan hay vào công cụ gộp */
+#dropOverlay{background:rgba(17,24,39,.38);border:0;pointer-events:auto;z-index:150}
+#dropOverlay div{background:none;padding:0;border-radius:0;font-size:inherit;font-weight:inherit;color:inherit;box-shadow:none}
+#dropOverlay .dz-wrap{display:flex;gap:14px;padding:24px;width:min(860px,100%)}
+#dropOverlay .dz{flex:1;background:#fff;border:2px dashed var(--line-2);border-radius:8px;padding:30px 22px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;min-height:200px;color:var(--text)}
+#dropOverlay .dz svg{width:40px;height:40px;fill:none;stroke:var(--pri);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;margin-bottom:4px}
+#dropOverlay .dz b{font-size:16px}
+#dropOverlay .dz small{color:var(--muted);font-size:12.5px}
+#dropOverlay .dz.over{border-color:var(--pri);border-style:solid;background:var(--pri-50)}
+#dropOverlay .dz *{pointer-events:none}
+#dropOverlay[data-mode=main] .dz:not([data-for~=main]),#dropOverlay[data-mode=merge] .dz:not([data-for~=merge]),#dropOverlay[data-mode=edit] .dz:not([data-for~=edit]){display:none}
+#dropOverlay[data-mode=main] .t-merge,#dropOverlay[data-mode=merge] .t-main{display:none}
+
+/* Ngăn Tùy chọn dạng ngăn kéo khi cửa sổ hẹp (chia đôi màn hình) */
+.drawer-head{display:none}
+#btnSet{display:none}
+#setBackdrop{position:fixed;inset:0;background:rgba(17,24,39,.28);z-index:69}
+
+@media (max-width:1180px){
+  .app{grid-template-columns:210px 1fr}
+  .right{position:fixed;top:0;right:0;bottom:0;width:min(340px,92vw);z-index:70;transform:translateX(105%);visibility:hidden;transition:transform .18s ease-out,visibility .18s;box-shadow:var(--shadow);border-left:1px solid var(--line);overflow:auto}
+  body.set-open .right{transform:none;visibility:visible}
+  .drawer-head{display:flex;align-items:center;justify-content:space-between;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:2}
+  #btnSet{display:inline-flex}
+  .page-list{grid-template-columns:minmax(0,1fr)}
+  .pthumb{height:112px}
+  #btnSet .lbl{display:inline!important}
   .privacy{display:none}
+  .brand small{display:none}
+  .top-actions .btn:not(.primary) .lbl{display:none}
+  .top-actions .btn:not(.primary){padding:0 9px}
+  .hist-pair{gap:4px}
 }
-@media (max-width:820px){
-  body{overflow:auto;height:auto;display:block}
-  .app{grid-template-columns:1fr;height:auto}
-  .left{max-height:340px}
-  .center{height:70vh}
-  .topbar{height:auto;flex-wrap:wrap;padding:10px}
+@media (max-width:760px){
+  .app{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .left{border-right:0;border-bottom:1px solid var(--line);flex-direction:row;align-items:stretch;min-height:0}
+  .left .pane-head,.left .pane-foot{display:none}
+  .drop-small{margin:8px 0 8px 8px;width:78px;flex:none;padding:6px;justify-content:center;font-size:12px}
+  .drop-small .ds-full,.drop-small small{display:none}
+  .drop-small .ds-short{display:block;font-weight:600;color:var(--pri)}
+  .page-list{display:flex;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:8px;gap:8px;flex:1;align-content:normal}
+  .pcard{width:88px;flex:none}
+  .pthumb{height:66px}
+  .pact{top:4px;right:4px;gap:2px}
+  .pact button{width:22px;height:22px}
+  .pnum{top:6px;left:6px}
+  #btnSet .lbl{display:none!important}
+  .pname{display:none}
+  .topbar{gap:8px;padding:0 8px}
+  .brand h1{font-size:14px}
+  .hist-pair .dd{display:none}
+  .hist-pair .ed-undo .btn{border-radius:var(--r)}
+  .toolstrip .ts-label{display:none}
+  .toolbar .seg button{padding:5px 8px}
+  .big-drop{padding:24px 16px}
+  #dropOverlay .dz-wrap{flex-direction:column;padding:14px}
+  #dropOverlay .dz{min-height:130px;padding:18px}
 }
+@media (max-width:560px){
+  .brand>div:last-child{display:none}
+  .top-actions .btn.primary{padding:0 10px}
+}
+
 </style>
 </head>
 <body>
 
 <header class="topbar">
   <div class="brand">
-    <div class="logo">📄</div>
-    <div><h1>Ảnh → PDF Scan</h1><small>Biến ảnh chụp thành PDF như máy scan</small></div>
+    <div class="logo"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 10h8M8 14h5"/></svg></div>
+    <div><h1>Ảnh → PDF Scan</h1><small>Scan, gộp và chỉnh PDF ngay trên máy</small></div>
   </div>
-  <div class="privacy">🔒 Xử lý 100% trên máy — không tải ảnh lên mạng</div>
+  <div class="privacy" title="Ảnh và tài liệu chỉ được xử lý trên máy này, không gửi lên mạng">🔒 Xử lý trên máy, không tải lên mạng</div>
   <div class="top-actions">
     <button class="btn hidden" id="btnInstall" title="Cài vào máy tính, mở như phần mềm, dùng được khi mất mạng">💻 Cài ứng dụng</button>
-    <button class="btn" id="btnAdd">＋ Thêm ảnh</button>
+    <button class="btn" id="btnAdd" title="Thêm ảnh, PDF (Word, Excel, PowerPoint sẽ mở công cụ Gộp)">＋ Thêm file</button>
     <button class="btn" id="btnPreview">👁 Xem trước</button>
     <button class="btn" id="btnWord" title="Chuyển các trang thành file Word (.docx)">📝 Xuất Word</button>
+    <button class="btn" id="btnSet" title="Chỉnh tay, khổ giấy, DPI, tên file…">🎚 Tùy chọn</button>
     <button class="btn primary" id="btnExport">⬇ Xuất PDF</button>
   </div>
 </header>
 <nav class="toolstrip">
-  <span class="ts-label">Công cụ khác:</span>
-  <button class="tool" id="btnMerge" title="Gộp nhiều ảnh và file PDF thành 1 file PDF, giữ nguyên chất lượng trang PDF">🗂 GỘP ẢNH/PDF</button>
-  <button class="tool" id="btnEditPdf" title="Bấm vào chữ trong file PDF để sửa, giữ font chữ gốc">✏️ CHỈNH VĂN BẢN PDF</button>
+  <span class="ts-label">Công cụ</span>
+  <button class="tool" id="btnMerge" title="Gộp Word, Excel, PowerPoint, PDF và ảnh thành 1 file PDF">🗂 Gộp file PDF</button>
+  <button class="tool" id="btnEditPdf" title="Bấm vào chữ trong file PDF để sửa, giữ font chữ gốc">✏️ Chỉnh văn bản PDF</button>
   <button class="tool" id="btnSig" title="Tách chữ ký của bạn ra nền trong suốt (PNG)">✍ Tách chữ ký</button>
 </nav>
 
@@ -368,7 +551,7 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
   <!-- LEFT: page list -->
   <aside class="pane left">
     <div class="pane-head"><b>Danh sách trang</b><span id="pageCount">0 trang</span></div>
-    <div class="drop-small" id="dropSmall">Kéo thả ảnh vào đây hoặc <u>bấm để chọn</u><br><small>JPG · PNG · WEBP · HEIC · PDF</small></div>
+    <div class="drop-small" id="dropSmall" title="Kéo thả ảnh, PDF hoặc cả thư mục vào đây"><span class="ds-full">Kéo thả ảnh, PDF vào đây hoặc <u>bấm để chọn</u></span><span class="ds-short">＋ Thêm</span><small>JPG · PNG · HEIC · PDF · thư mục</small></div>
     <div class="page-list" id="pageList"></div>
     <div class="pane-foot">
       <button class="btn sm ghost danger" id="btnClear">🗑 Xóa tất cả</button>
@@ -380,9 +563,9 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
   <section class="pane center">
     <div class="empty" id="emptyState">
       <div class="big-drop" id="bigDrop">
-        <div class="ico">🖼️</div>
-        <h2>Kéo & thả ảnh vào đây</h2>
-        <p>hoặc bấm để chọn nhiều ảnh / file PDF cùng lúc (JPG, PNG, WEBP, HEIC, PDF)</p>
+        <div class="ico"><svg class="i" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg></div>
+        <h2>Kéo thả ảnh hoặc PDF vào đây</h2>
+        <p>hoặc bấm để chọn nhiều file cùng lúc (JPG, PNG, WEBP, HEIC, PDF). Thả được cả thư mục.</p><p style="font-size:12.5px">Mở song song File Explorer bên cạnh (Win + ←/→) rồi kéo file sang. Word, Excel, PowerPoint tự chuyển sang công cụ Gộp file PDF.</p>
         <p style="font-size:12px">Có thể dán ảnh bằng <b>Ctrl + V</b></p>
         <div class="steps">
           <div><b>1.</b> Thả ảnh</div>
@@ -447,7 +630,8 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
   </section>
 
   <!-- RIGHT: settings -->
-  <aside class="pane right">
+  <aside class="pane right" id="rightPane">
+    <div class="drawer-head"><b>Tùy chọn</b><button class="icon-btn" id="setClose" title="Đóng (Esc)">✕</button></div>
     <section class="card" id="adjCard">
       <h3>🎚 Chỉnh tay <small>trang đang chọn</small></h3>
       <button class="btn primary sm" id="btnAdjAuto" style="width:100%;margin-bottom:4px" title="Phân tích ảnh rồi tự đặt các thanh bên dưới cho rõ, nét nhất">✨ Tự động làm rõ &amp; nét</button>
@@ -539,9 +723,26 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
   </aside>
 </main>
 
-<input type="file" id="fileInput" multiple accept="image/*,.heic,.heif,application/pdf,.pdf" hidden>
+<input type="file" id="fileInput" multiple accept="image/*,.heic,.heif,application/pdf,.pdf,.docx,.xlsx,.xls,.csv,.pptx,.txt" hidden>
+<div id="setBackdrop" class="hidden"></div>
 
-<div id="dropOverlay" class="hidden"><div>📥 Thả ảnh để thêm trang</div></div>
+<div id="dropOverlay" class="hidden" data-mode="main">
+  <div class="dz-wrap">
+    <div class="dz" data-zone="scan" data-for="main">
+      <svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 10h8M8 14h5"/></svg>
+      <b>Thêm vào trang scan</b><small>Ảnh chụp, PDF → cắt góc, lọc màu như máy scan</small>
+    </div>
+    <div class="dz" data-zone="merge" data-for="main merge">
+      <svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/></svg>
+      <b class="t-main">Gộp thành 1 file PDF</b><b class="t-merge">Thêm vào danh sách gộp</b>
+      <small>Word, Excel, PowerPoint, PDF, ảnh, .txt · thả được cả thư mục</small>
+    </div>
+    <div class="dz" data-zone="edit" data-for="edit">
+      <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg>
+      <b>Mở PDF để chỉnh chữ</b><small>Thả 1 file PDF</small>
+    </div>
+  </div>
+</div>
 
 <div class="modal hidden" id="busy">
   <div class="modal-box">
@@ -656,12 +857,12 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
 <div class="modal hidden" id="mergeModal">
   <div class="modal-box tool-box">
     <div class="preview-head">
-      <h3>🗂 GỘP ẢNH/PDF <small style="font-weight:400;color:var(--muted);font-size:13px">· nhiều ảnh và file PDF thành 1 file PDF</small></h3>
+      <h3>🗂 Gộp file thành PDF <small style="font-weight:400;color:var(--muted);font-size:13px">· Word, Excel, PowerPoint, PDF, ảnh → 1 file PDF</small></h3>
       <button class="btn" id="mgClose">Đóng</button>
     </div>
     <div class="tool-body">
       <div class="mg-main">
-        <div class="mg-drop" id="mgDrop">📂 <b>Bấm để chọn</b> hoặc kéo thả ảnh / file PDF vào đây <small>JPG, PNG, WEBP, HEIC, PDF · chọn được nhiều file</small></div>
+        <div class="mg-drop" id="mgDrop">📂 <b>Bấm để chọn</b> hoặc kéo thả file / cả thư mục vào đây <small>PDF · Word (.docx) · Excel (.xlsx, .xls, .csv) · PowerPoint (.pptx) · ảnh (JPG, PNG, HEIC…) · .txt</small></div>
         <div class="mg-list" id="mgList"></div>
       </div>
       <div class="sig-side">
@@ -688,13 +889,13 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8p
     </div>
   </div>
 </div>
-<input type="file" id="mgFile" accept="image/*,.heic,.heif,application/pdf,.pdf" multiple hidden>
+<input type="file" id="mgFile" accept="image/*,.heic,.heif,application/pdf,.pdf,.docx,.docm,.dotx,.doc,.xlsx,.xlsm,.xlsb,.xls,.ods,.csv,.pptx,.pptm,.ppsx,.potx,.ppt,.txt" multiple hidden>
 
 <!-- ===== CHỈNH VĂN BẢN PDF ===== -->
 <div class="modal hidden" id="editModal">
   <div class="modal-box tool-box ed-box">
     <div class="preview-head">
-      <h3>✏️ CHỈNH VĂN BẢN PDF <small id="edFileName" style="font-weight:400;color:var(--muted);font-size:13px"></small></h3>
+      <h3>✏️ Chỉnh văn bản PDF <small id="edFileName" style="font-weight:400;color:var(--muted);font-size:13px"></small></h3>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn" id="edOpenBtn">📂 Mở PDF</button>
         <span class="ed-undo">
@@ -833,6 +1034,18 @@ const LIBS = {
     'fontkit.umd.min.js',
     'https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js',
     'https://unpkg.com/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js' ] },
+  docxp: { test: () => window.docx && window.docx.renderAsync, urls: [
+    'docx-preview.min.js',
+    'https://cdn.jsdelivr.net/npm/docx-preview@0.3.6/dist/docx-preview.min.js',
+    'https://unpkg.com/docx-preview@0.3.6/dist/docx-preview.min.js' ] },
+  h2c: { test: () => window.html2canvas, urls: [
+    'html2canvas.min.js',
+    'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
+    'https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js' ] },
+  xlsx: { test: () => window.XLSX && window.XLSX.read, urls: [
+    'xlsx.full.min.js',
+    'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+    'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js' ] },
   tesseract: { test: () => window.Tesseract, urls: [
     'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
     'https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js' ] }
@@ -2187,20 +2400,63 @@ function hideBusy(){ $('#busy').classList.add('hidden'); }
 const fileInput = $('#fileInput');
 const pick = () => fileInput.click();
 ['#btnAdd', '#dropSmall', '#bigDrop'].forEach(s => $(s).addEventListener('click', pick));
-fileInput.addEventListener('change', () => { if (fileInput.files.length) addFiles(fileInput.files); fileInput.value = ''; });
+fileInput.addEventListener('change', () => { if (fileInput.files.length) routeFiles([...fileInput.files], ''); fileInput.value = ''; });
 
-// Kéo thả file vào cửa sổ
+/* Kéo thả từ File Explorer (kể cả khi chia đôi màn hình: 1 bên thư mục, 1 bên phần mềm).
+   Thả được cả thư mục: tự lấy mọi file bên trong, xếp theo tên (1, 2, … 10). */
 let dragDepth = 0;
 const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
-window.addEventListener('dragenter', e => { if (!hasFiles(e)) return; dragDepth++; $('#dropOverlay').classList.remove('hidden'); });
+const byName = (a, b) => (a.relPath || a.name).localeCompare(b.relPath || b.name, 'vi', { numeric: true, sensitivity: 'base' });
+async function dropFiles(dt){
+  const entries = [...(dt.items || [])].filter(i => i.kind === 'file').map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (!entries.some(en => en.isDirectory)) return [...dt.files];
+  const out = [];
+  const walk = async (en, pre) => {
+    if (out.length >= 1000) return;
+    if (en.isFile){ const f = await new Promise(r => en.file(r, () => r(null))); if (f && !/^(\.|~\$|thumbs\.db$|desktop\.ini$)/i.test(f.name)){ f.relPath = pre + f.name; out.push(f); } return; }
+    const rd = en.createReader(), list = [];
+    for (;;){ const b = await new Promise(r => rd.readEntries(r, () => r([]))); if (!b.length) break; list.push(...b); }
+    list.sort((a, b) => a.name.localeCompare(b.name, 'vi', { numeric: true, sensitivity: 'base' }));
+    for (const c of list) await walk(c, pre + en.name + '/');
+  };
+  for (const en of entries) await walk(en, '');
+  return out.sort(byName);
+}
+function dropMode(){ return !$('#mergeModal').classList.contains('hidden') ? 'merge' : !$('#editModal').classList.contains('hidden') ? 'edit' : 'main'; }
+function showDropZones(){
+  const m = dropMode(), ov = $('#dropOverlay');
+  ov.dataset.mode = m; ov.classList.remove('hidden');
+}
+function openMergeWith(files, why){
+  $('#mergeModal').classList.remove('hidden'); mgRender();
+  if (why) toast(why);
+  return mgAdd(files);
+}
+async function routeFiles(files, zone){
+  if (!files.length) return;
+  const m = dropMode();
+  if (m === 'merge') return mgAdd(files);
+  if (m === 'edit'){ const f = files.find(isPdf); if (f) edOpen(f); else toast('Hãy thả 1 file PDF', 'err'); return; }
+  const off = files.filter(isOffice);
+  if (zone === 'merge') return openMergeWith(files);
+  if (off.length){
+    const rest = files.filter(f => !isOffice(f));
+    return openMergeWith(files, `Có ${off.length} file Word / Excel / PowerPoint → mở công cụ Gộp file PDF${rest.length ? ' (gộp chung với các file còn lại)' : ''}`);
+  }
+  return addFiles(files);
+}
+window.addEventListener('dragenter', e => { if (!hasFiles(e)) return; if (dragDepth++ === 0) showDropZones(); });
 window.addEventListener('dragleave', e => { if (!hasFiles(e)) return; if (--dragDepth <= 0){ dragDepth = 0; $('#dropOverlay').classList.add('hidden'); } });
-window.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
-window.addEventListener('drop', e => {
-  if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; $('#dropOverlay').classList.add('hidden');
-  if (!e.dataTransfer.files.length) return;
-  if (!$('#mergeModal').classList.contains('hidden')) mgAdd(e.dataTransfer.files);
-  else if (!$('#editModal').classList.contains('hidden')){ const f = [...e.dataTransfer.files].find(isPdf); if (f) edOpen(f); else toast('Hãy thả 1 file PDF', 'err'); }
-  else addFiles(e.dataTransfer.files);
+window.addEventListener('dragover', e => {
+  if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+  const z = e.target.closest && e.target.closest('.dz'); $$('#dropOverlay .dz').forEach(d => d.classList.toggle('over', d === z));
+});
+window.addEventListener('drop', async e => {
+  if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0;
+  const z = e.target.closest && e.target.closest('.dz'), zone = z ? z.dataset.zone : '';
+  $('#dropOverlay').classList.add('hidden'); $$('#dropOverlay .dz').forEach(d => d.classList.remove('over'));
+  const files = await dropFiles(e.dataTransfer);
+  routeFiles(files, zone);
 });
 // Dán ảnh Ctrl+V
 window.addEventListener('paste', e => {
@@ -2534,19 +2790,542 @@ async function rasterPdfInto(out, bytes, idx, rot, prog){
 }
 
 /* =========================================================
+   WORD / EXCEL / POWERPOINT / TXT → trang ảnh để gộp PDF
+   Chạy hoàn toàn trên máy: Word & Excel dựng lại bằng trình duyệt rồi chụp từng trang,
+   PowerPoint tự vẽ từng slide (hình, chữ, ảnh, bảng; hiệu ứng nâng cao bỏ qua).
+   ========================================================= */
+const OFFICE_RE = /\.(docx|docm|dotx|xlsx|xlsm|xlsb|xls|ods|csv|pptx|pptm|ppsx|potx|txt|doc|ppt|pps|rtf|odt|odp)$/i;
+const isOffice = f => OFFICE_RE.test(f.name || '');
+const OFFICE_LABEL = { word: 'Word', excel: 'Excel', ppt: 'PowerPoint', txt: 'Văn bản' };
+function officeKind(f){
+  const e = ((f.name || '').match(/\.(\w+)$/) || ['', ''])[1].toLowerCase();
+  if (/^(docx|docm|dotx)$/.test(e)) return 'word';
+  if (/^(xlsx|xlsm|xlsb|xls|ods|csv)$/.test(e)) return 'excel';
+  if (/^(pptx|pptm|ppsx|potx)$/.test(e)) return 'ppt';
+  if (e === 'txt') return 'txt';
+  return 'old:' + e;
+}
+function oldOfficeMsg(e){
+  const app = /^(ppt|pps|odp)$/.test(e) ? 'PowerPoint' : 'Word', nx = app === 'Word' ? 'docx' : 'pptx';
+  return `định dạng .${e} chưa đọc trực tiếp được – hãy mở bằng ${app}, chọn "Lưu thành" .${nx} (hoặc "Lưu dưới dạng PDF") rồi thả lại`;
+}
+const fileBuf = f => new Response(f).arrayBuffer();   // ArrayBuffer cùng cửa sổ (thư viện kiểm tra kiểu dữ liệu)
+const A4PX = [794, 1123], OFF_S = 2;   // khổ A4 ở 96 dpi; chụp ×2 ≈ 192 dpi, chữ in vẫn nét
+function officeHost(w){
+  const h = document.createElement('div'); h.className = 'office-host';
+  if (w) h.style.width = w + 'px';
+  document.body.appendChild(h); return h;
+}
+async function waitAssets(el){
+  await Promise.all([...el.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  await sleep(40);
+}
+function elBox(el){
+  const r = el.getBoundingClientRect();
+  return { X: r.left + scrollX, Y: r.top + scrollY, W: Math.ceil(el.scrollWidth || r.width), H: Math.ceil(el.scrollHeight || r.height) };
+}
+function snapEl(el, b, y, h){
+  return window.html2canvas(el, { backgroundColor: '#ffffff', logging: false, useCORS: true, scale: OFF_S,
+    x: b.X, y: b.Y + y, width: b.W, height: Math.max(1, Math.ceil(h)),
+    windowWidth: Math.max(innerWidth, b.X + b.W + 20), windowHeight: Math.max(innerHeight, b.Y + y + h + 20) });
+}
+function whitePage(wPx, hPx){ const c = mk(wPx * OFF_S, hPx * OFF_S), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); return c; }
+async function pageItem(c, wPx, hPx, type){
+  return { blob: await canvasToBlob(c, type || 'image/png', 0.92), w: wPx * 0.75, h: hPx * 0.75 };
+}
+/* Tìm hàng gần như trắng (đi từ dưới lên) để ngắt trang không cắt ngang dòng chữ */
+function whiteCut(c, minRow){
+  const w = c.width, h = c.height, top = Math.max(0, minRow), d = g2d(c).getImageData(0, top, w, h - top).data, lim = Math.max(2, w * 0.006);
+  for (let r = h - top - 1; r >= 0; r--){
+    let dark = 0;
+    for (let i = r * w * 4, e = i + w * 4; i < e; i += 8) if (d[i] < 200 || d[i + 1] < 200 || d[i + 2] < 200){ if (++dark > lim) break; }
+    if (dark <= lim) return top + r;
+  }
+  return h;
+}
+/* Chụp một khối dài thành nhiều trang khổ pw×ph (px), giữ lề trên/dưới padT/padB */
+async function flowPages(el, pw, ph, padT, padB, out, thumbRef){
+  const b = elBox(el), H = b.H;
+  if (H <= ph + 2){
+    const cv = await snapEl(el, b, 0, H), pc = whitePage(pw, ph);
+    pc.getContext('2d').drawImage(cv, 0, 0);
+    if (!thumbRef.v) thumbRef.v = drawToCanvas(pc, 140, 0, '#fff').toDataURL('image/jpeg', 0.7);
+    out.push(await pageItem(pc, pw, ph)); return;
+  }
+  const avail = ph - padT - padB;
+  let y = 0, first = true;
+  while (y < H - padB - 1 && out.length < 600){
+    const start = first ? 0 : y, room = first ? padT + avail : avail, last = H - start <= room + padB + 1;
+    const h = last ? H - start : room;
+    const cv = await snapEl(el, b, start, h);
+    const used = last ? cv.height : whiteCut(cv, Math.round(cv.height * 0.72));
+    const pc = whitePage(pw, ph), dy = first ? 0 : padT * OFF_S;
+    pc.getContext('2d').drawImage(cv, 0, 0, cv.width, used, 0, dy, cv.width, used);
+    if (!thumbRef.v) thumbRef.v = drawToCanvas(pc, 140, 0, '#fff').toDataURL('image/jpeg', 0.7);
+    out.push(await pageItem(pc, pw, ph));
+    if (last) break;
+    y = start + used / OFF_S; first = false;
+    await sleep(0);
+  }
+}
+async function wordPages(f, prog){
+  if (!(await ensureLib('jszip')) || !(await ensureLib('docxp')) || !(await ensureLib('h2c'))) throw new Error('không tải được thư viện đọc Word (cần mạng lần đầu)');
+  const host = officeHost(), out = [], thumb = { v: '' };
+  try {
+    await window.docx.renderAsync(await fileBuf(f), host, host, { inWrapper: false, breakPages: true, ignoreLastRenderedPageBreak: false,
+      experimental: true, useBase64URL: true, renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true });
+    await waitAssets(host);
+    const secs = [...host.querySelectorAll('section.docx')];
+    if (!secs.length) throw new Error('file Word trống');
+    for (let i = 0; i < secs.length; i++){
+      prog && prog(i, secs.length);
+      secs.forEach((s, j) => { s.style.display = j === i ? '' : 'none'; });   // trang đang chụp luôn nằm trên cùng
+      const sec = secs[i], cs = getComputedStyle(sec), pw = Math.round(sec.offsetWidth), ph = Math.round(parseFloat(cs.minHeight) || pw * 1.4142);
+      await flowPages(sec, pw, ph, parseFloat(cs.paddingTop) || 0, parseFloat(cs.paddingBottom) || 0, out, thumb);
+    }
+    return { pages: out, thumb: thumb.v };
+  } finally { host.remove(); }
+}
+async function textPages(f, prog){
+  if (!(await ensureLib('h2c'))) throw new Error('không tải được thư viện (cần mạng lần đầu)');
+  const lines = (await f.text()).replace(/\r\n?/g, '\n').split('\n'), out = [], thumb = { v: '' };
+  for (let k = 0; k < lines.length; k += 300){
+    prog && prog(k / 300, Math.ceil(lines.length / 300));
+    const host = officeHost(A4PX[0]);
+    try {
+      host.innerHTML = `<pre class="txt-page">${esc(lines.slice(k, k + 300).join('\n')) || ' '}</pre>`;
+      await waitAssets(host);
+      await flowPages(host.firstElementChild, A4PX[0], A4PX[1], 72, 72, out, thumb);
+    } finally { host.remove(); }
+  }
+  return { pages: out, thumb: thumb.v };
+}
+async function excelPages(f, prog){
+  if (!(await ensureLib('xlsx')) || !(await ensureLib('h2c'))) throw new Error('không tải được thư viện đọc Excel (cần mạng lần đầu)');
+  const X = window.XLSX, wb = X.read(await fileBuf(f), { type: 'array', cellDates: true, cellNF: true, cellStyles: true });
+  const meta = (wb.Workbook && wb.Workbook.Sheets) || [], names = wb.SheetNames.filter((n, i) => !(meta[i] && meta[i].Hidden));
+  const out = [], thumb = { v: '' }, m = 38;
+  for (let si = 0; si < names.length; si++){
+    const ws = wb.Sheets[names[si]]; if (!ws || !ws['!ref']) continue;
+    prog && prog(si, names.length);
+    const host = officeHost();
+    try {
+      host.innerHTML = `<div class="xl-sheet">${names.length > 1 ? `<div class="xl-name">${esc(names[si])}</div>` : ''}${X.utils.sheet_to_html(ws, { header: '', footer: '' })}</div>`;
+      const sheet = host.firstElementChild, tb = sheet.querySelector('table'); if (!tb || !tb.rows.length) continue;
+      const cols = ws['!cols'];
+      if (cols && cols.length){
+        const rg = X.utils.decode_range(ws['!ref']), cg = document.createElement('colgroup'); let tot = 0;
+        for (let c = rg.s.c; c <= rg.e.c; c++){
+          const cw = cols[c], col = document.createElement('col'), px = cw && cw.hidden ? 0 : Math.round(cw ? (cw.wpx || (cw.wch ? cw.wch * 7 + 5 : cw.width ? cw.width * 7 + 5 : 64)) : 64);
+          col.style.width = px + 'px'; tot += px; cg.appendChild(col);
+        }
+        tb.prepend(cg); tb.style.tableLayout = 'fixed'; tb.style.width = tot + 'px';
+      }
+      await waitAssets(host);
+      const b = elBox(sheet), land = b.W > (A4PX[0] - 2 * m) * 1.12, pw = land ? A4PX[1] : A4PX[0], ph = land ? A4PX[0] : A4PX[1];
+      const fit = Math.min(1, (pw - 2 * m) / b.W), availH = (ph - 2 * m) / fit;
+      const top0 = sheet.getBoundingClientRect().top, cuts = [0];
+      for (const tr of tb.rows){
+        const r = tr.getBoundingClientRect(), t = r.top - top0, bt = r.bottom - top0;
+        if (bt - cuts[cuts.length - 1] > availH && t > cuts[cuts.length - 1]) cuts.push(t);
+      }
+      cuts.push(b.H);
+      for (let k = 0; k < cuts.length - 1 && out.length < 600; k++){
+        const cv = await snapEl(sheet, b, cuts[k], cuts[k + 1] - cuts[k]), pc = whitePage(pw, ph);
+        pc.getContext('2d').drawImage(cv, m * OFF_S, m * OFF_S, cv.width * fit, cv.height * fit);
+        if (!thumb.v) thumb.v = drawToCanvas(pc, 140, 0, '#fff').toDataURL('image/jpeg', 0.7);
+        out.push(await pageItem(pc, pw, ph));
+        await sleep(0);
+      }
+    } finally { host.remove(); }
+  }
+  if (!out.length) throw new Error('file Excel không có dữ liệu');
+  return { pages: out, thumb: thumb.v };
+}
+
+/* ---- PowerPoint ---- */
+function normPath(p){ const o = []; for (const s of p.split('/')){ if (s === '..') o.pop(); else if (s && s !== '.') o.push(s); } return o.join('/'); }
+const kids = (el, n) => el ? [...el.children].filter(c => c.nodeName === n) : [];
+const kid = (el, n) => el ? [...el.children].find(c => c.nodeName === n) || null : null;
+const pathOf = (el, ...ns) => { for (const n of ns){ el = kid(el, n); if (!el) return null; } return el; };
+const hex3 = h => { h = (h || '000000').replace('#', ''); return [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0]; };
+const PRSTCLR = { black: '000000', white: 'FFFFFF', red: 'FF0000', green: '008000', blue: '0000FF', yellow: 'FFFF00', gray: '808080', grey: '808080', orange: 'FFA500', darkBlue: '00008B', darkRed: '8B0000', lightGray: 'D3D3D3' };
+function rgb2hsl(r, g, b){ r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0;
+  if (mx !== mn){ const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; } return [h, s, l]; }
+function hsl2rgb(h, s, l){ if (!s) return [l * 255, l * 255, l * 255]; const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  const f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+  return [f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255]; }
+/* Màu trong DrawingML (srgb / theme / sys + lumMod, lumOff, tint, shade, alpha) → 'rgba()' */
+function dmlColor(el, T, ph){
+  if (!el) return null;
+  const n = [...el.children].find(c => /^a:(srgbClr|schemeClr|sysClr|prstClr|scrgbClr|hslClr)$/.test(c.nodeName)); if (!n) return null;
+  let c, v = n.getAttribute('val');
+  switch (n.nodeName){
+    case 'a:srgbClr': c = hex3(v); break;
+    case 'a:sysClr': c = hex3(n.getAttribute('lastClr') || (v === 'window' ? 'FFFFFF' : '000000')); break;
+    case 'a:prstClr': c = hex3(PRSTCLR[v] || '000000'); break;
+    case 'a:scrgbClr': c = ['r', 'g', 'b'].map(k => (+n.getAttribute(k) / 100000) * 255); break;
+    case 'a:schemeClr': c = v === 'phClr' && ph ? ph.slice(0, 3) : (T.clr[T.map[v] || v] || T.clr[v] || [0, 0, 0]).slice(); break;
+    default: c = [0, 0, 0];
+  }
+  let a = 1;
+  for (const m of n.children){
+    const k = +m.getAttribute('val') / 100000;
+    if (m.nodeName === 'a:lumMod' || m.nodeName === 'a:lumOff'){ const h = rgb2hsl(...c); h[2] = m.nodeName === 'a:lumMod' ? h[2] * k : h[2] + k; h[2] = clamp(h[2], 0, 1); c = hsl2rgb(...h); }
+    else if (m.nodeName === 'a:tint') c = c.map(x => x * k + 255 * (1 - k));
+    else if (m.nodeName === 'a:shade') c = c.map(x => x * k);
+    else if (m.nodeName === 'a:alpha') a = k;
+  }
+  c = c.map(x => clamp(Math.round(x), 0, 255));
+  return [...c, a];
+}
+const cssC = c => c ? `rgba(${c[0]},${c[1]},${c[2]},${c[3] == null ? 1 : c[3]})` : null;
+/* undefined = không ghi (dùng mặc định), null = không tô */
+function dmlFill(pr, T, ph){
+  if (!pr) return undefined;
+  for (const ch of pr.children){
+    switch (ch.nodeName){
+      case 'a:noFill': return null;
+      case 'a:solidFill': return { c: dmlColor(ch, T, ph) };
+      case 'a:gradFill': {
+        const gs = [...ch.getElementsByTagName('a:gs')].map(g => ({ p: +g.getAttribute('pos') / 100000, c: dmlColor(g, T, ph) })).sort((a, b) => a.p - b.p);
+        const lin = ch.getElementsByTagName('a:lin')[0];
+        return gs.length ? { g: gs, ang: lin ? +lin.getAttribute('ang') / 60000 : 90 } : undefined;
+      }
+      case 'a:blipFill': return { blip: ch };
+      case 'a:pattFill': return { c: dmlColor(kid(ch, 'a:fgClr'), T, ph) };
+      case 'a:grpFill': return undefined;
+    }
+  }
+  return undefined;
+}
+async function pptPages(f, prog){
+  if (!(await ensureLib('jszip'))) throw new Error('không tải được thư viện đọc PowerPoint (cần mạng lần đầu)');
+  const zip = await window.JSZip.loadAsync(await fileBuf(f)), DP = new DOMParser(), xc = new Map(), ic = new Map();
+  const xmlOf = async p => { if (!p) return null; if (xc.has(p)) return xc.get(p); const z = zip.file(p); const d = z ? DP.parseFromString(await z.async('string'), 'application/xml') : null; xc.set(p, d); return d; };
+  const relsOf = async p => {
+    const dir = p.replace(/[^/]+$/, ''), d = await xmlOf(dir + '_rels/' + p.slice(dir.length) + '.rels'), m = {};
+    if (d) for (const r of d.getElementsByTagName('Relationship')){
+      const t = r.getAttribute('Target') || '';
+      m[r.getAttribute('Id')] = { type: (r.getAttribute('Type') || '').replace(/.*\//, ''), path: r.getAttribute('TargetMode') === 'External' ? null : normPath(t.startsWith('/') ? t.slice(1) : dir + t) };
+    }
+    return m;
+  };
+  const relOfType = (rels, t) => (Object.values(rels).find(r => r.type === t) || {}).path;
+  const imgOf = async p => {
+    if (!p) return null; if (ic.has(p)) return ic.get(p);
+    let im = null; const z = zip.file(p);
+    if (z && !/\.(emf|wmf|tiff?)$/i.test(p)){
+      const blob = new Blob([await z.async('arraybuffer')], { type: /\.svg$/i.test(p) ? 'image/svg+xml' : '' });
+      try { im = await createImageBitmap(blob); }
+      catch(e){ im = await new Promise(r => { const i = new Image(), u = URL.createObjectURL(blob); i.onload = () => r(i); i.onerror = () => r(null); i.src = u; }); }
+    }
+    ic.set(p, im); return im;
+  };
+  const pres = await xmlOf('ppt/presentation.xml'); if (!pres) throw new Error('file PowerPoint bị lỗi');
+  const sz = pres.getElementsByTagName('p:sldSz')[0], CX = +(sz && sz.getAttribute('cx')) || 12192000, CY = +(sz && sz.getAttribute('cy')) || 6858000;
+  const prels = await relsOf('ppt/presentation.xml');
+  const slides = [...pres.getElementsByTagName('p:sldId')].map(s => (prels[s.getAttribute('r:id')] || {}).path).filter(Boolean);
+  const W = 1600, K = W / CX, H = Math.round(CY * K), out = [], themes = new Map(), warn = new Set();
+  const defStyle = pres.getElementsByTagName('p:defaultTextStyle')[0] || null;
+  async function themeOf(p){
+    if (themes.has(p)) return themes.get(p);
+    const d = await xmlOf(p), T = { clr: {}, major: 'Calibri Light', minor: 'Calibri' };
+    if (d){
+      const cs = d.getElementsByTagName('a:clrScheme')[0];
+      if (cs) for (const c of cs.children){ const col = dmlColor(c, { clr: {}, map: {} }); if (col) T.clr[c.nodeName.slice(2)] = col; }
+      const mj = d.getElementsByTagName('a:majorFont')[0], mn = d.getElementsByTagName('a:minorFont')[0];
+      if (mj && kid(mj, 'a:latin')) T.major = kid(mj, 'a:latin').getAttribute('typeface') || T.major;
+      if (mn && kid(mn, 'a:latin')) T.minor = kid(mn, 'a:latin').getAttribute('typeface') || T.minor;
+    }
+    themes.set(p, T); return T;
+  }
+  const phOf = sp => { const nv = kid(sp, 'p:nvSpPr') || kid(sp, 'p:nvPicPr') || kid(sp, 'p:nvGraphicFramePr'); const ph = nv && pathOf(nv, 'p:nvPr', 'p:ph'); return ph ? { type: ph.getAttribute('type') || 'obj', idx: ph.getAttribute('idx') } : null; };
+  const phGroup = t => t === 'title' || t === 'ctrTitle' ? 'title' : /^(body|subTitle|obj|chart|tbl|clipArt|dgm|media|pic)$/.test(t) ? 'body' : t;
+  function findPh(doc, ph){
+    if (!doc || !ph) return null;
+    const all = [...doc.getElementsByTagName('p:sp')].map(s => [s, phOf(s)]).filter(([, p]) => p);
+    return (ph.idx != null && (all.find(([, p]) => p.idx === ph.idx) || [])[0]) || (all.find(([, p]) => p.type === ph.type) || [])[0] || (all.find(([, p]) => phGroup(p.type) === phGroup(ph.type)) || [])[0] || null;
+  }
+  const xfrmOf = sp => { const pr = kid(sp, 'p:spPr') || kid(sp, 'p:grpSpPr'); return kid(pr, 'a:xfrm') || kid(sp, 'p:xfrm'); };
+  function rectOf(xf){
+    const off = kid(xf, 'a:off'), ext = kid(xf, 'a:ext'); if (!off || !ext) return null;
+    return { x: +off.getAttribute('x'), y: +off.getAttribute('y'), w: +ext.getAttribute('cx'), h: +ext.getAttribute('cy'), rot: (+xf.getAttribute('rot') || 0) / 60000, fh: xf.getAttribute('flipH') === '1', fv: xf.getAttribute('flipV') === '1' };
+  }
+  async function paint(x, fill, w, h, rels){
+    if (!fill) return false;
+    if (fill.c){ x.fillStyle = cssC(fill.c); x.fill(); return true; }
+    if (fill.g){
+      const a = fill.ang * Math.PI / 180, cx = w / 2, cy = h / 2, L = Math.abs(w * Math.cos(a)) / 2 + Math.abs(h * Math.sin(a)) / 2;
+      const gr = x.createLinearGradient(cx - Math.cos(a) * L, cy - Math.sin(a) * L, cx + Math.cos(a) * L, cy + Math.sin(a) * L);
+      fill.g.forEach(s => s.c && gr.addColorStop(clamp(s.p, 0, 1), cssC(s.c))); x.fillStyle = gr; x.fill(); return true;
+    }
+    if (fill.blip){
+      const bl = kid(fill.blip, 'a:blip'), id = bl && (bl.getAttribute('r:embed') || bl.getAttribute('r:link')), im = await imgOf((rels[id] || {}).path);
+      if (!im){ warn.add('ảnh định dạng EMF/WMF'); return false; }
+      x.save(); x.clip(); drawCropped(x, im, kid(fill.blip, 'a:srcRect'), 0, 0, w, h); x.restore(); return true;
+    }
+    return false;
+  }
+  function drawCropped(x, im, sr, dx, dy, dw, dh){
+    const iw = im.width, ih = im.height, g = k => sr ? (+sr.getAttribute(k) || 0) / 100000 : 0;
+    const l = g('l'), t = g('t'), r = g('r'), b = g('b'), sw = iw * (1 - l - r), sh = ih * (1 - t - b);
+    if (sw > 0 && sh > 0) x.drawImage(im, iw * l, ih * t, sw, sh, dx, dy, dw, dh);
+  }
+  function geom(x, pr, w, h){
+    const pg = kid(pr, 'a:prstGeom'), t = pg ? pg.getAttribute('prst') : (kid(pr, 'a:custGeom') ? 'cust' : 'rect');
+    const gd = pg ? [...pg.getElementsByTagName('a:gd')].map(g => +String(g.getAttribute('fmla')).replace(/^val\s*/, '') / 100000) : [];
+    x.beginPath();
+    switch (t){
+      case 'ellipse': case 'flowChartConnector': x.ellipse(w / 2, h / 2, Math.abs(w / 2), Math.abs(h / 2), 0, 0, Math.PI * 2); break;
+      case 'roundRect': case 'flowChartAlternateProcess': x.roundRect(0, 0, w, h, Math.min(w, h) * (gd[0] != null && !isNaN(gd[0]) ? gd[0] : 0.16667)); break;
+      case 'triangle': x.moveTo(w / 2, 0); x.lineTo(w, h); x.lineTo(0, h); x.closePath(); break;
+      case 'rtTriangle': x.moveTo(0, 0); x.lineTo(w, h); x.lineTo(0, h); x.closePath(); break;
+      case 'diamond': case 'flowChartDecision': x.moveTo(w / 2, 0); x.lineTo(w, h / 2); x.lineTo(w / 2, h); x.lineTo(0, h / 2); x.closePath(); break;
+      case 'line': case 'straightConnector1': case 'bentConnector3': case 'curvedConnector3': x.moveTo(0, 0); x.lineTo(w, h); return 'line';
+      case 'rightArrow': x.moveTo(0, h * 0.25); x.lineTo(w * 0.7, h * 0.25); x.lineTo(w * 0.7, 0); x.lineTo(w, h / 2); x.lineTo(w * 0.7, h); x.lineTo(w * 0.7, h * 0.75); x.lineTo(0, h * 0.75); x.closePath(); break;
+      case 'leftArrow': x.moveTo(w, h * 0.25); x.lineTo(w * 0.3, h * 0.25); x.lineTo(w * 0.3, 0); x.lineTo(0, h / 2); x.lineTo(w * 0.3, h); x.lineTo(w * 0.3, h * 0.75); x.lineTo(w, h * 0.75); x.closePath(); break;
+      case 'chevron': x.moveTo(0, 0); x.lineTo(w * 0.75, 0); x.lineTo(w, h / 2); x.lineTo(w * 0.75, h); x.lineTo(0, h); x.lineTo(w * 0.25, h / 2); x.closePath(); break;
+      case 'homePlate': x.moveTo(0, 0); x.lineTo(w * 0.8, 0); x.lineTo(w, h / 2); x.lineTo(w * 0.8, h); x.lineTo(0, h); x.closePath(); break;
+      case 'hexagon': x.moveTo(w * 0.25, 0); x.lineTo(w * 0.75, 0); x.lineTo(w, h / 2); x.lineTo(w * 0.75, h); x.lineTo(w * 0.25, h); x.lineTo(0, h / 2); x.closePath(); break;
+      case 'parallelogram': x.moveTo(w * 0.25, 0); x.lineTo(w, 0); x.lineTo(w * 0.75, h); x.lineTo(0, h); x.closePath(); break;
+      case 'cust': {
+        const cg = kid(pr, 'a:custGeom'), pl = cg && cg.getElementsByTagName('a:path')[0];
+        if (pl){
+          const pw = +pl.getAttribute('w') || w, phh = +pl.getAttribute('h') || h, sx = w / pw, sy = h / phh;
+          const pt = el => { const p = kid(el, 'a:pt'); return [+p.getAttribute('x') * sx, +p.getAttribute('y') * sy]; };
+          for (const c of pl.children){
+            if (c.nodeName === 'a:moveTo') x.moveTo(...pt(c)); else if (c.nodeName === 'a:lnTo') x.lineTo(...pt(c)); else if (c.nodeName === 'a:close') x.closePath();
+            else if (c.nodeName === 'a:cubicBezTo'){ const ps = kids(c, 'a:pt').map(p => [+p.getAttribute('x') * sx, +p.getAttribute('y') * sy]); if (ps.length === 3) x.bezierCurveTo(...ps[0], ...ps[1], ...ps[2]); }
+            else if (c.nodeName === 'a:quadBezTo'){ const ps = kids(c, 'a:pt').map(p => [+p.getAttribute('x') * sx, +p.getAttribute('y') * sy]); if (ps.length === 2) x.quadraticCurveTo(...ps[0], ...ps[1]); }
+          }
+          break;
+        }
+        x.rect(0, 0, w, h); break;
+      }
+      default: x.rect(0, 0, w, h);
+    }
+    return 'shape';
+  }
+  /* Kiểu chữ: tra lần lượt pPr của đoạn → lstStyle của hình → placeholder ở layout/master → txStyles của master → mặc định */
+  function textStyles(ctx, sp, ph){
+    const ls = [], bp = [];
+    const tb = kid(sp, 'p:txBody'); if (tb){ ls.push(kid(tb, 'a:lstStyle')); bp.push(kid(tb, 'a:bodyPr')); }
+    if (ph) for (const d of [ctx.lay, ctx.mas]){ const s = findPh(d, ph), t = s && kid(s, 'p:txBody'); if (t){ ls.push(kid(t, 'a:lstStyle')); bp.push(kid(t, 'a:bodyPr')); } }
+    const tx = ctx.mas && ctx.mas.getElementsByTagName('p:txStyles')[0];
+    if (tx){ const g = ph ? phGroup(ph.type) : 'other'; ls.push(kid(tx, g === 'title' ? 'p:titleStyle' : g === 'body' ? 'p:bodyStyle' : 'p:otherStyle')); }
+    if (!ph || phGroup(ph.type) !== 'title') ls.push(defStyle);
+    return { ls: ls.filter(Boolean), bp: bp.filter(Boolean) };
+  }
+  function lvlPr(ls, lvl){ return ls.map(l => kid(l, `a:lvl${lvl + 1}pPr`)).filter(Boolean); }
+  async function drawText(x, ctx, sp, ph, w, h, fontRefClr){
+    const tb = kid(sp, 'p:txBody') || kid(sp, 'a:txBody'); if (!tb) return;
+    const paras = kids(tb, 'a:p'); if (!paras.some(p => p.textContent.trim())) return;
+    const { ls, bp } = ctx.cell ? { ls: [kid(tb, 'a:lstStyle'), defStyle].filter(Boolean), bp: [kid(tb, 'a:bodyPr')].filter(Boolean) } : textStyles(ctx, sp, ph);
+    const bA = k => { for (const b of bp){ const v = b.getAttribute(k); if (v != null) return v; } return null; };
+    const fs = (() => { for (const b of bp){ const n = kid(b, 'a:normAutofit'); if (n) return (+n.getAttribute('fontScale') || 100000) / 100000; } return 1; })();
+    const ins = ctx.cell || { l: +(bA('lIns') ?? 91440), r: +(bA('rIns') ?? 91440), t: +(bA('tIns') ?? 45720), b: +(bA('bIns') ?? 45720) };
+    const anchor = ctx.cell ? (ctx.cell.anchor || 't') : (bA('anchor') || (ph && phGroup(ph.type) === 'title' ? 'ctr' : 't')), wrap = bA('wrap') !== 'none';
+    const maxW = Math.max(4, w - (ins.l + ins.r) * K);
+    const blocks = []; let total = 0;
+    for (const p of paras){
+      const pPr = kid(p, 'a:pPr'), lvl = +(pPr && pPr.getAttribute('lvl')) || 0, chain = [pPr, ...lvlPr(ls, lvl)].filter(Boolean);
+      const pA = k => { for (const c of chain){ const v = c.getAttribute(k); if (v != null) return v; } return null; };
+      const pK = n => { for (const c of chain){ const v = kid(c, n); if (v) return v; } return null; };
+      const defR = chain.map(c => kid(c, 'a:defRPr')).filter(Boolean);
+      const rA = (rPr, k) => { const v = rPr && rPr.getAttribute(k); if (v != null) return v; for (const d of defR){ const u = d.getAttribute(k); if (u != null) return u; } return null; };
+      const rClr = rPr => { const s = kid(rPr, 'a:solidFill'); if (s) return dmlColor(s, ctx.T); if (ctx.cell && ctx.cell.clr) return ctx.cell.clr; for (const d of defR){ const u = kid(d, 'a:solidFill'); if (u) return dmlColor(u, ctx.T); } return fontRefClr || ctx.T.clr.dk1 || [0, 0, 0]; };
+      const rFace = rPr => { let el = kid(rPr, 'a:latin'); if (!el) for (const d of defR){ el = kid(d, 'a:latin'); if (el) break; } let t = el && el.getAttribute('typeface'); if (!t || t === '+mn-lt') t = ctx.T.minor; if (t === '+mj-lt') t = ctx.T.major; return t; };
+      const runs = [];
+      for (const r of p.children){
+        if (r.nodeName !== 'a:r' && r.nodeName !== 'a:fld' && r.nodeName !== 'a:br') continue;
+        const rPr = kid(r, 'a:rPr'), px = (+(rA(rPr, 'sz') || 1800) / 100) * fs * EMU_PT * K;
+        const font = `${rA(rPr, 'i') === '1' ? 'italic ' : ''}${rA(rPr, 'b') === '1' || (ctx.cell && ctx.cell.bold) ? 'bold ' : ''}${px.toFixed(2)}px "${rFace(rPr)}", "Segoe UI", Arial, sans-serif`;
+        if (r.nodeName === 'a:br'){ runs.push({ br: true, px, font }); continue; }
+        let t = (kid(r, 'a:t') || {}).textContent || ''; const cap = rA(rPr, 'cap'); if (cap === 'all') t = t.toUpperCase();
+        runs.push({ t, px, font, color: cssC(rClr(rPr)), u: (rA(rPr, 'u') || 'none') !== 'none' });
+      }
+      const endPr = kid(p, 'a:endParaRPr'), pxE = (+(rA(endPr, 'sz') || 1800) / 100) * fs * EMU_PT * K;
+      const marL = +(pA('marL') || 0) * K, indent = +(pA('indent') || 0) * K;
+      let bullet = null;
+      const buEl = (() => { for (const c of chain){ const b = kid(c, 'a:buNone') || kid(c, 'a:buChar') || kid(c, 'a:buAutoNum'); if (b) return b; } return null; })();
+      const bu = buEl && buEl.nodeName !== 'a:buNone' ? buEl : null;
+      if (bu && runs.some(r => r.t && r.t.trim())) bullet = bu.nodeName === 'a:buChar' ? (bu.getAttribute('char') || '•') : `${blocks.filter(b => b.bullet).length + 1}.`;
+      if (bullet && /[\uF000-\uF0FF]/.test(bullet)) bullet = '•';
+      const lines = [], room = wrap ? maxW - marL : 1e9;
+      let cur = { items: [], w: 0, px: 0 };
+      const push = () => { lines.push(cur); cur = { items: [], w: 0, px: 0 }; };
+      for (const r of runs){
+        if (r.br){ cur.px = Math.max(cur.px, r.px); push(); continue; }
+        x.font = r.font;
+        for (const tok of r.t.split(/(\s+)/)){
+          if (!tok) continue;
+          const sp_ = /^\s+$/.test(tok), tw = x.measureText(tok).width;
+          if (!sp_ && cur.items.length && cur.w + tw > room) push();
+          if (sp_ && !cur.items.length && lines.length) continue;
+          cur.items.push({ t: tok, w: tw, font: r.font, color: r.color, u: r.u, px: r.px }); cur.w += tw; cur.px = Math.max(cur.px, r.px);
+        }
+      }
+      if (cur.items.length || !lines.length){ if (!cur.px) cur.px = pxE; push(); }
+      const sp1 = pK('a:lnSpc'), pct = sp1 && kid(sp1, 'a:spcPct') ? +kid(sp1, 'a:spcPct').getAttribute('val') / 100000 : 1;
+      const pts = n => { const e = pK(n), s = e && kid(e, 'a:spcPts'); return s ? +s.getAttribute('val') / 100 * EMU_PT * K : 0; };
+      const bef = blocks.length ? pts('a:spcBef') : 0, aft = pts('a:spcAft');
+      const lh = lines.map(l => l.px * 1.2 * pct), hgt = bef + lh.reduce((a, b) => a + b, 0) + aft;
+      blocks.push({ lines, lh, bef, algn: pA('algn') || 'l', marL, indent, bullet, bpx: (lines[0] && lines[0].px) || pxE, bcol: (runs.find(r => r.color) || {}).color, bfont: (runs.find(r => r.font) || {}).font });
+      total += hgt;
+    }
+    let y = ins.t * K;
+    const inner = h - (ins.t + ins.b) * K;
+    if (anchor === 'ctr') y += (inner - total) / 2; else if (anchor === 'b') y += inner - total;
+    for (const bk of blocks){
+      y += bk.bef;
+      bk.lines.forEach((ln, i) => {
+        const lx = ins.l * K + bk.marL + (i === 0 ? 0 : 0), avail = maxW - bk.marL;
+        let sx = lx; if (bk.algn === 'ctr') sx = lx + (avail - ln.w) / 2; else if (bk.algn === 'r') sx = lx + avail - ln.w;
+        const base = y + bk.lh[i] * 0.5 + ln.px * 0.36;
+        if (i === 0 && bk.bullet){ x.font = bk.bfont || `${bk.bpx}px Arial`; x.fillStyle = bk.bcol || '#000'; x.fillText(bk.bullet, lx + bk.indent, base); }
+        for (const it of ln.items){
+          x.font = it.font; x.fillStyle = it.color || '#000'; x.fillText(it.t, sx, base);
+          if (it.u){ x.fillRect(sx, base + it.px * 0.12, it.w, Math.max(1, it.px * 0.06)); }
+          sx += it.w;
+        }
+        y += bk.lh[i];
+      });
+    }
+  }
+  async function drawTable(x, ctx, gf, R){
+    const tbl = gf.getElementsByTagName('a:tbl')[0]; if (!tbl) return;
+    const tp = kid(tbl, 'a:tblPr'), first = tp && tp.getAttribute('firstRow') === '1', band = tp && tp.getAttribute('bandRow') === '1';
+    const styled = !!(tp && kid(tp, 'a:tableStyleId')), acc = ctx.T.clr.accent1 || [68, 114, 196];
+    const cols = [...tbl.getElementsByTagName('a:gridCol')].map(c => +c.getAttribute('w') * K), rows = kids(tbl, 'a:tr');
+    const sx = R.w / Math.max(1, cols.reduce((a, b) => a + b, 0));
+    let y = R.y;
+    for (let ri = 0; ri < rows.length; ri++){
+      const tr = rows[ri], rh = +tr.getAttribute('h') * K; let cx = R.x, ci = 0;
+      for (const tc of kids(tr, 'a:tc')){
+        const span = +tc.getAttribute('gridSpan') || 1, cw = cols.slice(ci, ci + span).reduce((a, b) => a + b, 0) * sx; ci += span;
+        if (tc.getAttribute('hMerge') === '1' || tc.getAttribute('vMerge') === '1'){ cx += cw; continue; }
+        const pr = kid(tc, 'a:tcPr'), fill = dmlFill(pr, ctx.T);
+        x.save(); x.translate(cx, y); x.beginPath(); x.rect(0, 0, cw, rh);
+        let txt = null;
+        if (fill !== undefined) await paint(x, fill, cw, rh, ctx.rels);
+        else if (styled && first && ri === 0){ x.fillStyle = cssC(acc); x.fill(); txt = [255, 255, 255]; }
+        else if (styled && band){ const k = (first ? ri - 1 : ri) % 2 === 0 ? 0.2 : 0.4; x.fillStyle = cssC(acc.slice(0, 3).map(v => v * k + 255 * (1 - k))); x.fill(); }
+        x.strokeStyle = styled ? '#ffffff' : '#888'; x.lineWidth = Math.max(1, K * 12700); x.stroke();
+        const cell = { l: +(pr && pr.getAttribute('marL') || 91440), r: +(pr && pr.getAttribute('marR') || 91440), t: +(pr && pr.getAttribute('marT') || 45720), b: +(pr && pr.getAttribute('marB') || 45720), anchor: pr && pr.getAttribute('anchor'), clr: txt, bold: !!txt };
+        await drawText(x, Object.assign({}, ctx, { cell }), tc, null, cw, rh, txt || ctx.T.clr.dk1);
+        x.restore(); cx += cw;
+      }
+      y += rh;
+    }
+  }
+  async function drawTree(x, ctx, tree, map, skipPh){
+    for (let el of [...tree.children]){
+      if (el.nodeName === 'mc:AlternateContent'){ const fb = kid(el, 'mc:Fallback') || kid(el, 'mc:Choice'); if (fb) await drawTree(x, ctx, fb, map, skipPh); continue; }
+      const nm = el.nodeName; if (!/^p:(sp|pic|grpSp|graphicFrame|cxnSp)$/.test(nm)) continue;
+      const ph = phOf(el); if (skipPh && ph) continue;
+      if (ph && /^(dt|ftr|sldNum)$/.test(ph.type) && !ctx.isSlide) continue;
+      let xf = xfrmOf(el);
+      if (!rectOf(xf) && ph) for (const d of [ctx.lay, ctx.mas]){ const s = findPh(d, ph), f2 = s && xfrmOf(s); if (rectOf(f2)){ xf = f2; break; } }
+      const r0 = rectOf(xf);
+      if (nm === 'p:grpSp'){
+        const gx = kid(kid(el, 'p:grpSpPr'), 'a:xfrm'), g = rectOf(gx), cO = gx && kid(gx, 'a:chOff'), cE = gx && kid(gx, 'a:chExt');
+        let m2 = map;
+        if (g && cO && cE){ const ox = +cO.getAttribute('x'), oy = +cO.getAttribute('y'), ew = +cE.getAttribute('cx') || 1, eh = +cE.getAttribute('cy') || 1;
+          m2 = r => map({ x: g.x + (r.x - ox) * g.w / ew, y: g.y + (r.y - oy) * g.h / eh, w: r.w * g.w / ew, h: r.h * g.h / eh, rot: r.rot, fh: r.fh, fv: r.fv }); }
+        await drawTree(x, ctx, el, m2, skipPh); continue;
+      }
+      if (!r0) continue;
+      const R0 = map(r0), R = { x: R0.x * K, y: R0.y * K, w: R0.w * K, h: R0.h * K, rot: R0.rot, fh: R0.fh, fv: R0.fv };
+      if (nm === 'p:graphicFrame'){
+        const gd = el.getElementsByTagName('a:graphicData')[0], uri = gd ? gd.getAttribute('uri') || '' : '';
+        if (/table/.test(uri)) await drawTable(x, ctx, el, R);
+        else { warn.add(/chart/.test(uri) ? 'biểu đồ' : /diagram/.test(uri) ? 'SmartArt' : 'đối tượng nhúng'); x.save(); x.fillStyle = '#f1f3f5'; x.strokeStyle = '#c4c9d0'; x.fillRect(R.x, R.y, R.w, R.h); x.strokeRect(R.x, R.y, R.w, R.h); x.restore(); }
+        continue;
+      }
+      const pr = kid(el, 'p:spPr'), st = kid(el, 'p:style');
+      x.save(); x.translate(R.x + R.w / 2, R.y + R.h / 2); if (R.rot) x.rotate(R.rot * Math.PI / 180); x.translate(-R.w / 2, -R.h / 2);
+      if (nm === 'p:pic'){
+        const bl = pathOf(el, 'p:blipFill', 'a:blip'), id = bl && (bl.getAttribute('r:embed') || bl.getAttribute('r:link')), im = await imgOf((ctx.rels[id] || {}).path);
+        if (im){ x.save(); if (R.fh || R.fv){ x.translate(R.fh ? R.w : 0, R.fv ? R.h : 0); x.scale(R.fh ? -1 : 1, R.fv ? -1 : 1); } drawCropped(x, im, pathOf(el, 'p:blipFill', 'a:srcRect'), 0, 0, R.w, R.h); x.restore(); }
+        else warn.add('ảnh định dạng EMF/WMF');
+        x.restore(); continue;
+      }
+      const refC = n => { const r = kid(st, n); return r && +r.getAttribute('idx') > 0 ? dmlColor(r, ctx.T) : null; };
+      x.save(); if (R.fh || R.fv){ x.translate(R.fh ? R.w : 0, R.fv ? R.h : 0); x.scale(R.fh ? -1 : 1, R.fv ? -1 : 1); }
+      const kind = geom(x, pr, R.w, R.h);
+      let fill = dmlFill(pr, ctx.T); if (fill === undefined){ const c = refC('a:fillRef'); fill = c ? { c } : null; }
+      if (kind !== 'line') await paint(x, fill, R.w, R.h, ctx.rels);
+      const ln = kid(pr, 'a:ln'); let lc = null, lw = 0;
+      if (ln && !kid(ln, 'a:noFill')){ const sf = kid(ln, 'a:solidFill'); lc = sf ? dmlColor(sf, ctx.T) : refC('a:lnRef'); lw = (+ln.getAttribute('w') || 12700) * K; }
+      else if (!ln){ lc = refC('a:lnRef'); lw = 12700 * K; }
+      if (lc && lw){ x.strokeStyle = cssC(lc); x.lineWidth = Math.max(1, lw); if (ln && kid(ln, 'a:prstDash') && kid(ln, 'a:prstDash').getAttribute('val') !== 'solid') x.setLineDash([lw * 3, lw * 2]); x.stroke(); }
+      x.restore();
+      const fr = kid(st, 'a:fontRef');
+      await drawText(x, ctx, el, ph, R.w, R.h, fr ? dmlColor(fr, ctx.T) : null);
+      x.restore();
+    }
+  }
+  for (let si = 0; si < slides.length; si++){
+    prog && prog(si, slides.length);
+    const sp = slides[si], sl = await xmlOf(sp); if (!sl) continue;
+    if (sl.documentElement.getAttribute('show') === '0') continue;
+    const rels = await relsOf(sp), layP = relOfType(rels, 'slideLayout'), lay = await xmlOf(layP), lrels = layP ? await relsOf(layP) : {};
+    const masP = relOfType(lrels, 'slideMaster'), mas = await xmlOf(masP), mrels = masP ? await relsOf(masP) : {};
+    const T0 = await themeOf(relOfType(mrels, 'theme')), cm = mas && mas.getElementsByTagName('p:clrMap')[0], map = {};
+    if (cm) for (const a of cm.attributes) map[a.name] = a.value;
+    const T = { clr: T0.clr, major: T0.major, minor: T0.minor, map };
+    const c = mk(W, H), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    // Nền: slide → layout → master
+    for (const [d, r] of [[sl, rels], [lay, lrels], [mas, mrels]]){
+      const bg = d && pathOf(d.documentElement, 'p:cSld', 'p:bg'); if (!bg) continue;
+      const bp = kid(bg, 'p:bgPr'), br = kid(bg, 'p:bgRef');
+      let fill = bp ? dmlFill(bp, T) : null; if (!fill && br) fill = { c: dmlColor(br, T) };
+      if (fill){ x.save(); x.beginPath(); x.rect(0, 0, W, H); await paint(x, fill, W, H, r); x.restore(); }
+      break;
+    }
+    const id = r => r, showM = d => !d || d.documentElement.getAttribute('showMasterSp') !== '0';
+    const ctxOf = (r, isSlide) => ({ T, lay, mas, rels: r, isSlide });
+    if (showM(sl) && showM(lay) && mas) await drawTree(x, ctxOf(mrels), pathOf(mas.documentElement, 'p:cSld', 'p:spTree'), id, true);
+    if (showM(sl) && lay) await drawTree(x, ctxOf(lrels), pathOf(lay.documentElement, 'p:cSld', 'p:spTree'), id, true);
+    await drawTree(x, ctxOf(rels, true), pathOf(sl.documentElement, 'p:cSld', 'p:spTree'), id, false);
+    out.push({ blob: await canvasToBlob(c, 'image/jpeg', 0.92), w: CX / EMU_PT, h: CY / EMU_PT, thumb: out.length ? '' : drawToCanvas(c, 140, 0, '#fff').toDataURL('image/jpeg', 0.7) });
+    await sleep(0);
+  }
+  if (!out.length) throw new Error('file PowerPoint không có slide nào');
+  return { pages: out, thumb: out[0].thumb, warn: [...warn] };
+}
+const EMU_PT = 12700;
+async function officeConvert(f, kind, prog){
+  if (kind === 'word') return wordPages(f, prog);
+  if (kind === 'excel') return excelPages(f, prog);
+  if (kind === 'ppt') return pptPages(f, prog);
+  return textPages(f, prog);
+}
+
+/* =========================================================
    GỘP ẢNH/PDF
    ========================================================= */
 const MG = { items: [], uid: 0, paper: 'a4', drag: null };
 const isImgFile = f => /^image\//.test(f.type) || /\.(hei[cf]|jpe?g|png|webp|bmp|gif)$/i.test(f.name || '');
 async function mgAdd(list){
-  const files = [...list].filter(f => isPdf(f) || isImgFile(f));
-  if (!files.length){ toast('Chỉ nhận ảnh (JPG, PNG, WEBP, HEIC) hoặc file PDF', 'err'); return; }
+  const all = [...list], files = all.filter(f => isPdf(f) || isImgFile(f) || isOffice(f));
+  if (!files.length){ toast('Chỉ nhận ảnh, PDF, Word, Excel, PowerPoint hoặc file .txt', 'err'); return; }
+  if (all.length > files.length) toast(`Bỏ qua ${all.length - files.length} file không hỗ trợ`);
   showBusy(`Đang đọc ${files.length} file…`);
+  const warns = new Set();
   for (let i = 0; i < files.length; i++){
-    const f = files[i]; setBusy(i / files.length, f.name || '');
-    const it = { id: ++MG.uid, file: f, name: f.name || 'Ảnh dán', kind: isPdf(f) ? 'pdf' : 'img', pages: 1, range: '', rot: 0, thumb: '' };
+    const f = files[i]; setBusy(i / files.length, `${i + 1}/${files.length}: ${f.name || ''}`);
+    const it = { id: ++MG.uid, file: f, name: f.name || 'Ảnh dán', kind: isPdf(f) ? 'pdf' : isOffice(f) ? 'office' : 'img', pages: 1, range: '', rot: 0, thumb: '' };
     try {
-      if (it.kind === 'pdf'){
+      if (it.kind === 'office'){
+        const k = officeKind(f);
+        if (k.startsWith('old:')) throw new Error(oldOfficeMsg(k.slice(4)));
+        const r = await officeConvert(f, k, (a, b) => setBusy((i + a / b) / files.length, `${i + 1}/${files.length}: ${f.name} – ${k === 'ppt' ? 'slide' : 'phần'} ${a + 1}/${b}`));
+        it.sub = OFFICE_LABEL[k]; it.data = r.pages; it.pages = r.pages.length; it.thumb = r.thumb;
+        (r.warn || []).forEach(w => warns.add(w));
+      } else if (it.kind === 'pdf'){
         if (!(await ensurePdfjs())) throw new Error('không tải được thư viện đọc PDF (cần mạng lần đầu)');
         let doc;
         try { doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise; }
@@ -2560,6 +3339,7 @@ async function mgAdd(list){
     await sleep(0);
   }
   hideBusy(); mgRender();
+  if (warns.size) toast(`PowerPoint: phần ${[...warns].join(', ')} chưa vẽ được (chỉ hiện khung). Cần giống hệt thì trong PowerPoint chọn "Lưu dưới dạng PDF" rồi gộp file PDF đó.`);
 }
 const mgHistSoon = ms => { if (typeof MG_H !== 'undefined') MG_H.soon(ms); };
 function mgRender(){
@@ -2569,10 +3349,10 @@ function mgRender(){
       <span class="grip" title="Kéo để đổi thứ tự">⋮⋮</span><span class="no">${i + 1}</span>
       <div class="mg-thumb" style="background-image:url(${it.thumb});transform:rotate(${it.rot * 90}deg)"></div>
       <div class="mg-info"><b title="${esc(it.name)}">${esc(it.name)}</b>
-        <small>${it.kind === 'img' ? 'Ảnh' : `${it.kind === 'scan' ? 'Trang đã scan' : 'PDF'} · ${it.pages} trang`}${it.rot ? ` · xoay ${it.rot * 90}°` : ''}</small></div>
+        <small><span class="ftag ${it.kind === 'office' ? 'f-' + it.sub.toLowerCase() : 'f-' + it.kind}">${it.kind === 'img' ? 'Ảnh' : it.kind === 'scan' ? 'Scan' : it.kind === 'office' ? it.sub : 'PDF'}</span>${it.kind === 'img' ? '' : `${it.pages} trang`}${it.rot ? ` · xoay ${it.rot * 90}°` : ''}</small></div>
       ${it.pages > 1 ? `<input class="mg-range" placeholder="Tất cả ${it.pages} trang" value="${esc(it.range)}" title="Trang cần lấy, ví dụ: 1-3, 5, 8-">` : ''}
       <div class="acts"><button data-act="up" title="Lên trên">↑</button><button data-act="down" title="Xuống dưới">↓</button><button data-act="rot" title="Xoay 90°">⟳</button><button data-act="del" title="Bỏ khỏi danh sách">✕</button></div>
-    </div>`).join('') || '<div class="ed-hint" style="text-align:center;padding:40px 10px">Chưa có file nào. Thêm ảnh hoặc PDF ở ô phía trên.</div>';
+    </div>`).join('') || '<div class="ed-hint" style="text-align:center;padding:40px 10px">Chưa có file nào. Thêm file Word, Excel, PowerPoint, PDF hoặc ảnh ở ô phía trên.</div>';
   mgSum();
 }
 function mgSum(){
@@ -2603,6 +3383,17 @@ async function mergeGo(){
         const img = keepPng ? await out.embedPng(await (await canvasToBlob(c, 'image/png')).arrayBuffer())
                             : await out.embedJpg(await (await canvasToBlob(c, 'image/jpeg', comp ? 0.82 : 0.92)).arrayBuffer());
         mgImagePage(out, img);
+        continue;
+      }
+      if (it.kind === 'office'){
+        const idx = parseRange(it.range, it.pages);
+        if (!idx) throw new Error(`Ô chọn trang của "${it.name}" không đúng (file có ${it.pages} trang)`);
+        for (const k of idx){
+          const pg = it.data[k], buf = await pg.blob.arrayBuffer();
+          const img = pg.blob.type === 'image/png' ? await out.embedPng(buf) : await out.embedJpg(buf);
+          const page = out.addPage([pg.w, pg.h]); page.drawImage(img, { x: 0, y: 0, width: pg.w, height: pg.h });
+          if (it.rot) page.setRotation(degrees(it.rot * 90));
+        }
         continue;
       }
       let bytes;
@@ -4642,6 +5433,100 @@ if ('launchQueue' in window){
     addFiles(files);
   });
 }
+
+/* =========================================================
+   Biểu tượng: đổi emoji đầu nút/tiêu đề thành biểu tượng nét mảnh (SVG) cùng một bộ
+   ========================================================= */
+const ICO = {
+  plus: 'M12 5v14M5 12h14',
+  eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
+  word: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',
+  layers: 'M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5',
+  pen: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
+  sign: 'M3 17c3 0 4-10 6.5-10S9 17 12 17s2.5-4 4.5-4 1.5 3 4.5 3M3 21h18',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
+  image: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 7.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM21 15l-5-5L5 21',
+  scan: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 10h8M8 14h5',
+  user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c1-4 4-6 8-6s7 2 8 6',
+  palette: 'M12 3a9 9 0 1 0 0 18c1 0 1.6-.7 1.6-1.6 0-.9-.7-1.2-.7-2 0-.9.7-1.6 1.6-1.6H17a4 4 0 0 0 4-4c0-4.9-4-8.8-9-8.8zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01',
+  sparkle: 'M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3zM19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z',
+  contrast: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18',
+  shield: 'M12 3l8 3v6c0 4.6-3.4 8-8 9-4.6-1-8-4.4-8-9V6l8-3z',
+  square: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z',
+  rotL: 'M3 12a9 9 0 1 0 2.6-6.4L3 8M3 3v5h5',
+  rotR: 'M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5',
+  crop: 'M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2',
+  compare: 'M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM12 2v20',
+  target: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  copy: 'M9 9h11a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10a1 1 0 0 1-1-1V9zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
+  sliders: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4',
+  reset: 'M3 12a9 9 0 1 0 2.6-6.4L3 8M3 3v5h5',
+  bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z',
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z',
+  clip: 'M9 3h6v4H9zM9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2',
+  monitor: 'M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8 20h8M12 16v4',
+  nib: 'M12 19l7-7 3 3-7 7-3-3zM18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5zM2 2l7.6 7.6M11 9a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  marker: 'M9 11l-6 6v3h9l3-3M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4',
+  shape: 'M12 3l9 6.5-3.4 10.5H6.4L3 9.5 12 3z',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.5-4.5',
+  type: 'M4 7V4h16v3M9 20h6M12 4v16',
+  eraser: 'M7 21l-4.3-4.3a1 1 0 0 1 0-1.4l10-10a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L13 21H7zM22 21H7M5 11l9 9',
+  lock: 'M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM8 11V7a4 4 0 0 1 8 0v4',
+  x: 'M6 6l12 12M18 6L6 18',
+  up: 'M12 19V5M6 11l6-6 6 6',
+  down: 'M12 5v14M6 13l6 6 6-6',
+  refresh: 'M20 11a8 8 0 0 0-14.3-4.3L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4.3L20 15M20 20v-5h-5'
+};
+const EMO = {
+  '＋': 'plus', '➕': 'plus', '👁': 'eye', '⬇': 'download', '📝': 'word', '🗂': 'layers', '✏': 'pen', '✍': 'sign', '🗑': 'trash',
+  '🖼': 'image', '📄': 'scan', '👤': 'user', '🎨': 'palette', '✨': 'sparkle', '◐': 'contrast', '🛡': 'shield', '⬜': 'square',
+  '⟲': 'rotL', '⟳': 'rotR', '↻': 'rotR', '✂': 'crop', '◧': 'compare', '🎯': 'target', '⧉': 'copy', '🎚': 'sliders', '↺': 'reset',
+  '📑': 'download', '💡': 'bulb', '📂': 'folder', '📋': 'clip', '💻': 'monitor', '✒': 'nib', '🖍': 'marker', '⬠': 'shape',
+  '🔍': 'search', '🔤': 'type', '🧽': 'eraser', '🔒': 'lock', '✕': 'x', '↑': 'up', '↓': 'down', '🔄': 'refresh', '📥': 'download'
+};
+const svgIco = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[n]}"/></svg>`;
+const EMO_RE = /^\s*([\p{Extended_Pictographic}\u2190-\u21FF\u2300-\u23FF\u25A0-\u25FF\u2700-\u27BF\u2B00-\u2BFF\uFF0B])\uFE0F?\s*/u;
+function decorIcons(root){
+  if (!root || root.nodeType !== 1) return;
+  const els = root.matches('button, h2, h3, .privacy, .mg-drop') ? [root] : [];
+  els.push(...root.querySelectorAll('button, h3, .privacy, .mg-drop'));
+  for (const el of els){
+    if (el.closest('.cpop, .ed-shapes, .pen-sw, .swatches, #penWidth, .hist-menu') || el.classList.contains('dd')) continue;
+    let tn = el.firstChild; while (tn && tn.nodeType === 3 && !tn.nodeValue.trim()) tn = tn.nextSibling;
+    if (!tn || tn.nodeType !== 3) continue;
+    const m = tn.nodeValue.match(EMO_RE); if (!m) continue;
+    const name = EMO[m[1]];
+    const rest = tn.nodeValue.slice(m[0].length);
+    if (!name){ if (rest.trim()) tn.nodeValue = rest; continue; }
+    tn.nodeValue = rest;
+    el.insertAdjacentHTML('afterbegin', svgIco(name));
+    if (el.tagName === 'BUTTON' && rest.trim() && !el.querySelector('.lbl')){
+      const sp = document.createElement('span'); sp.className = 'lbl';
+      while (el.childNodes[1]) sp.appendChild(el.childNodes[1]);
+      el.appendChild(sp);
+    }
+    if (el.tagName === 'BUTTON' && !rest.trim() && !el.getAttribute('aria-label') && el.title) el.setAttribute('aria-label', el.title);
+  }
+}
+decorIcons(document.body);
+new MutationObserver(ms => {
+  for (const m of ms){
+    if (m.type === 'childList'){
+      m.addedNodes.forEach(n => { if (n.nodeType === 1) decorIcons(n); });
+      const b = m.target.nodeType === 1 && m.target.closest && m.target.closest('button, h3');
+      if (b && m.addedNodes.length) decorIcons(b);
+    }
+  }
+}).observe(document.body, { childList: true, subtree: true });
+
+/* Ngăn Tùy chọn (khi cửa sổ hẹp, ví dụ chia đôi màn hình với File Explorer) */
+const setDrawer = on => { document.body.classList.toggle('set-open', on); $('#setBackdrop').classList.toggle('hidden', !on); };
+$('#btnSet').addEventListener('click', () => setDrawer(!document.body.classList.contains('set-open')));
+$('#setClose').addEventListener('click', () => setDrawer(false));
+$('#setBackdrop').addEventListener('click', () => setDrawer(false));
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('set-open')) setDrawer(false); });
+matchMedia('(min-width:1181px)').addEventListener('change', e => { if (e.matches) setDrawer(false); });
 
 // Khởi động
 syncExportUI(); renderList();

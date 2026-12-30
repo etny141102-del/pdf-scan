@@ -1,6 +1,6 @@
 /* Service worker: cho phép cài ứng dụng và dùng khi mất mạng.
    Khi sửa index.html, tăng VERSION để máy người dùng nhận bản mới. */
-const VERSION = 'v20';
+const VERSION = 'v21';
 const CACHE = 'pdfscan-' + VERSION;
 const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 const LIBS = [
@@ -11,7 +11,11 @@ const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
   'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js',
-  'https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js'
+  'https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js',
+  // Đọc Word / Excel để gộp PDF
+  'https://cdn.jsdelivr.net/npm/docx-preview@0.3.6/dist/docx-preview.min.js',
+  'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
+  'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'
 ];
 // Bộ nhận dạng chữ (worker, lõi wasm, dữ liệu ngôn ngữ) và font dự phòng Noto: lưu lại khi dùng lần đầu
 const OCR_RUNTIME = /^https:\/\/cdn\.jsdelivr\.net\/(npm\/(tesseract\.js|tesseract\.js-core|@tesseract\.js-data)[@/]|gh\/googlefonts\/noto-fonts@)/;
