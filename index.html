@@ -875,6 +875,45 @@ input[type=range]::-moz-range-progress{height:6px;background:var(--ink)}
 @media (max-width:1180px){.right{border-left:var(--bw) solid var(--ink);box-shadow:none}}
 @media (max-width:760px){.left{border-right:0;border-bottom:var(--bw) solid var(--ink)}.side-tools{border-bottom:1px solid var(--line)}.empty{padding:14px}.big-drop{padding:34px 26px 30px}}
 .dk-narrow .dock .sig-side{border-left:0;border-top:var(--bw) solid var(--ink)}
+.sg-head{display:flex;align-items:center;justify-content:space-between;width:calc(100% + 12px);margin:0 -6px 4px;padding:5px 6px;border:0;border-radius:var(--r);background:none;font:inherit;font-weight:600;color:var(--muted);cursor:pointer}
+.sg-head:hover{background:var(--soft-2);color:var(--text)}
+.sg-head svg.i{transition:transform .15s}
+.sg-head[aria-expanded=true] svg.i{transform:rotate(180deg)}
+
+/* ================= v28: cửa sổ xem file, dung lượng nén ================= */
+#viewModal{z-index:92;padding:16px}
+.fv-box{width:min(1280px,100%);height:100%;max-height:none;display:flex;flex-direction:column;padding:0;overflow:hidden}
+.fv-head{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-bottom:var(--bw) solid var(--ink)}
+.fv-head h3{margin:0;flex:1;min-width:0;font-size:calc(14px*var(--fz));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fv-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px 0}
+.fv-bar .spacer{flex:1}
+.fv-pos{white-space:nowrap}.fv-pos input.num{width:calc(48px*var(--fz));text-align:center;margin:0 2px}
+#fvZ{min-width:calc(44px*var(--fz));text-align:center;font-variant-numeric:tabular-nums}
+.fv-info{padding:6px 14px 8px;color:var(--muted);font-size:calc(12.5px*var(--fz));border-bottom:1px solid var(--line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fv-stage{flex:1;min-height:0;overflow:auto;background:var(--bed);display:grid;cursor:grab;outline:none}
+.fv-stage.grab{cursor:grabbing;user-select:none}
+.fv-stage.wait .fv-page{opacity:.55}
+.fv-page{margin:auto;padding:18px;color:var(--muted)}
+.fv-page canvas{display:block;box-shadow:0 0 0 1px var(--ink)}
+.mg-item .mg-thumb,.mg-item .mg-info,.pt-size{cursor:pointer}
+.mg-item .mg-info:hover b{text-decoration:underline;text-underline-offset:3px}
+.mg-item .acts button svg.i{width:15px;height:15px}
+.bv-scroll .pr-sheet,.bv-scroll.big .pr-sheet{cursor:zoom-in}
+.bv-msg{color:var(--muted);font-size:calc(12.5px*var(--fz))}
+.bv-head{grid-column:1/-1;font-weight:600;padding:8px 0 0;line-height:1.5;min-height:calc(8px + 1.5em);border-top:1px solid var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bv-head:first-child{border-top:0;padding-top:0;min-height:1.5em}
+.pt-size{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums;text-align:right;flex:none}
+.pt-size span{display:flex;flex-direction:column;min-width:calc(74px*var(--fz))}
+.pt-size small{color:var(--muted);font-size:calc(11.5px*var(--fz))}
+.pt-size i{font-style:normal;color:var(--muted)}
+.pt-size em{font-style:normal;font-weight:600;min-width:calc(72px*var(--fz));color:var(--ok)}
+.pt-sum{border:var(--bw) solid var(--ink);border-radius:var(--radius);background:var(--card);padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-variant-numeric:tabular-nums}
+.pt-sum>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.pt-sum b{font-size:calc(15px*var(--fz))}
+.pt-sum .cut b{color:var(--ok)}
+.pt-sum .bar2{height:8px;border:1px solid var(--ink);border-radius:3px;background:var(--card);overflow:hidden}
+.pt-sum .bar2 i{height:100%;background:var(--ink)}
+.dk-narrow .pt-size{flex-basis:100%;order:5;justify-content:flex-start;text-align:left;padding-left:32px}.dk-narrow .mg-item:has(.pt-size){flex-wrap:wrap}
 
 </style>
 </head>
@@ -888,7 +927,7 @@ input[type=range]::-moz-range-progress{height:6px;background:var(--ink)}
   <div class="privacy" title="Ảnh và tài liệu chỉ được xử lý trên máy này, không gửi lên mạng">🔒 Xử lý trên máy, không tải lên mạng</div>
   <div class="top-actions">
     <button class="btn hidden" id="btnInstall" title="Cài vào máy tính, mở như phần mềm, dùng được khi mất mạng">💻 Cài ứng dụng</button>
-    <button class="btn" id="btnAdd" title="Thêm ảnh, PDF (Word, Excel, PowerPoint sẽ mở công cụ Gộp)">＋ Thêm file</button>
+    <button class="btn" id="btnAdd" title="Thêm ảnh, PDF (Word, Excel, PowerPoint sẽ mở công cụ Hợp nhất PDF)">＋ Thêm file</button>
     <button class="btn" id="btnPreview">👁 Xem trước</button>
     <button class="btn" id="btnWord" title="Chuyển các trang thành file Word (.docx)">📝 Xuất Word</button>
     <button class="btn" id="btnSet" title="Chỉnh tay, khổ giấy, DPI, tên file…">🎚 Tùy chọn</button>
@@ -904,29 +943,29 @@ input[type=range]::-moz-range-progress{height:6px;background:var(--ink)}
       <button class="tool on" id="btnScanTool" title="Ảnh chụp, ảnh dán (Ctrl + V), PDF → cắt góc, lọc màu như máy scan → PDF. Ghép được 2 mặt CCCD lên 1 trang A4">📄 Ảnh → PDF Scan</button>
       <button class="tool" id="btnPrint" title="In các trang đang scan, hoặc file PDF, ảnh: chọn khổ giấy, lề, tỉ lệ, màu (Ctrl + P)">🖨 In tài liệu</button>
       <hr>
-      <button class="tool" id="btnMerge" title="Gộp Word, Excel, PowerPoint, PDF và ảnh thành 1 file PDF">🗂 Gộp file PDF</button>
-      <button class="tool" data-pt="split" title="Lấy một số trang, hoặc chia 1 file PDF thành nhiều file">✄ Tách trang PDF</button>
+      <button class="tool" id="btnMerge" title="Gộp Word, Excel, PowerPoint, PDF và ảnh thành 1 file PDF">🗂 Hợp nhất PDF</button>
+      <button class="tool" data-pt="split" title="Lấy một số trang, hoặc chia 1 file PDF thành nhiều file">✄ Trích trang</button>
       <button class="tool" data-pt="compress" title="Giảm dung lượng PDF để gửi email, Zalo">🗜 Nén PDF</button>
       <button class="tool" data-pt="num" title="Đóng số trang, đầu trang, chân trang cho file PDF">🔢 Đánh số trang</button>
-      <button class="tool" data-pt="bw" title="Chuyển nhiều file PDF, ảnh có màu thành trắng đen hoặc xám">🌓 Trắng đen hàng loạt</button>
+      <button class="tool" data-pt="bw" title="Chuyển nhiều file PDF, ảnh có màu thành trắng đen hoặc xám">🌓 File màu → Trắng đen</button>
       <button class="tool" id="btnEditPdf" title="Bấm vào chữ trong file PDF để sửa, giữ font chữ gốc">✏️ Chỉnh văn bản PDF</button>
       <button class="tool" id="btnSig" title="Tách chữ ký của bạn ra nền trong suốt (PNG)">✍ Tách chữ ký</button>
       <hr>
       <button class="tool" id="btnWorks" title="Mở lại các công việc đã lưu bằng Ctrl + S">💾 Công việc đã lưu</button>
-      <button class="tool" id="btnTheme" title="Màu chủ đạo, sáng/tối, cỡ chữ và nút, cách lưu file">🎨 Giao diện</button>
+      <button class="tool" id="btnTheme" title="Màu chủ đạo, sáng/tối, cỡ chữ và nút, cách lưu file">🎨 Tùy biến giao diện</button>
       <button class="tool" id="btnKeys" title="Xem các phím tắt (F1)">⌨ Phím tắt</button>
     </div>
     <div class="pane-head"><b>Danh sách trang</b><span id="pageCount">0 trang</span></div>
     <div class="page-list" id="pageList"></div>
-    <div class="side-guide">
-      <b>Cách dùng</b>
-      <ol>
+    <div class="side-guide" id="sideGuide">
+      <button class="sg-head" id="sgToggle" aria-expanded="true" aria-controls="sgBody" title="Thu gọn / mở phần cách dùng">Cách dùng <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div id="sgBody"><ol>
         <li>Thả ảnh hoặc PDF vào</li>
         <li>Chọn Giấy tờ hay Chân dung</li>
         <li>Chỉnh 4 góc và bộ lọc</li>
         <li>Bấm Xuất PDF</li>
       </ol>
-      <p>Dán ảnh: <kbd>Ctrl</kbd> + <kbd>V</kbd> · Lưu việc đang làm: <kbd>Ctrl</kbd> + <kbd>S</kbd> · Phím tắt: <kbd>F1</kbd><br>Chia đôi màn hình: <kbd>Win</kbd> + <kbd>←</kbd> / <kbd>→</kbd>, rồi kéo file từ thư mục sang.<br>Word, Excel, PowerPoint tự mở công cụ Gộp.</p>
+      <p>Dán ảnh: <kbd>Ctrl</kbd> + <kbd>V</kbd> · Lưu việc đang làm: <kbd>Ctrl</kbd> + <kbd>S</kbd> · Phím tắt: <kbd>F1</kbd><br>Chia đôi màn hình: <kbd>Win</kbd> + <kbd>←</kbd> / <kbd>→</kbd>, rồi kéo file từ thư mục sang.<br>Word, Excel, PowerPoint tự mở công cụ Hợp nhất PDF.</p></div>
     </div>
     <div class="pane-foot">
       <button class="btn sm ghost danger" id="btnClear">🗑 Xóa tất cả</button>
@@ -1144,6 +1183,26 @@ input[type=range]::-moz-range-progress{height:6px;background:var(--ink)}
   </div>
 </div>
 
+<!-- ===== CỬA SỔ XEM FILE: bản gốc / kết quả, chuyển trang, phóng to ===== -->
+<div class="modal hidden" id="viewModal">
+  <div class="modal-box fv-box" role="dialog" aria-modal="true" aria-labelledby="fvTitle">
+    <div class="fv-head"><h3 id="fvTitle"></h3><button class="icon-btn" id="fvClose" title="Đóng (Esc)">✕</button></div>
+    <div class="fv-bar">
+      <button class="icon-btn" id="fvPrev" title="Trang trước (←)"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+      <span class="fv-pos">Trang <input class="num" id="fvNo" inputmode="numeric" aria-label="Tới trang"> / <b id="fvAll"></b></span>
+      <button class="icon-btn" id="fvNext" title="Trang sau (→)"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      <div class="seg" id="fvMode"><button data-v="raw">Bản gốc</button><button data-v="res">Kết quả</button></div>
+      <span class="spacer"></span>
+      <button class="icon-btn" id="fvOut" title="Thu nhỏ (−)"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <b id="fvZ"></b>
+      <button class="icon-btn" id="fvIn" title="Phóng to (+)"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+      <div class="seg" id="fvFit"><button data-v="width" title="Vừa chiều ngang">Vừa ngang</button><button data-v="page" title="Thấy trọn trang (0)">Cả trang</button></div>
+    </div>
+    <div class="fv-info" id="fvInfo"></div>
+    <div class="fv-stage" id="fvStage" tabindex="0"><div class="fv-page" id="fvPage"></div></div>
+  </div>
+</div>
+
 <div class="modal hidden" id="previewModal">
   <div class="modal-box preview-box">
     <div class="preview-head">
@@ -1248,7 +1307,7 @@ input[type=range]::-moz-range-progress{height:6px;background:var(--ink)}
 <div class="modal dock hidden" id="mergeModal">
   <div class="modal-box tool-box">
     <div class="preview-head">
-      <h3>🗂 Gộp file thành PDF <small style="font-weight:400;color:var(--muted);font-size:13px">· Word, Excel, PowerPoint, PDF, ảnh → 1 file PDF</small></h3>
+      <h3>🗂 Hợp nhất PDF <small style="font-weight:400;color:var(--muted);font-size:13px">· Word, Excel, PowerPoint, PDF, ảnh → 1 file PDF</small></h3>
       <button class="btn" id="mgClose">Đóng</button>
     </div>
     <div class="tool-body">
@@ -1275,7 +1334,7 @@ input[type=range]::-moz-range-progress{height:6px;background:var(--ink)}
           <input type="text" id="mgName" placeholder="Gop_tai_lieu">
         </div>
         <div class="note" style="color:#334155;background:#f1f5f9;border-color:#e2e8f0">Kéo thả để đổi thứ tự. Với file PDF có thể nhập trang cần lấy, ví dụ <b>1-3, 5, 8-</b>.</div>
-        <button class="btn primary block" id="mgGo" style="margin-top:auto">⬇ Gộp &amp; tải PDF</button>
+        <button class="btn primary block" id="mgGo" style="margin-top:auto">⬇ Hợp nhất &amp; tải PDF</button>
       </div>
     </div>
   </div>
@@ -1290,17 +1349,17 @@ input[type=range]::-moz-range-progress{height:6px;background:var(--ink)}
       <button class="btn" id="ptClose">Đóng</button>
     </div>
     <div class="pt-tabs-wrap"><div class="seg" id="ptTabs">
-      <button data-t="split">✄ Tách trang</button>
+      <button data-t="split">✄ Trích trang</button>
       <button data-t="compress">🗜 Nén PDF</button>
       <button data-t="num">🔢 Đánh số trang</button>
-      <button data-t="bw">🌓 Trắng đen hàng loạt</button>
+      <button data-t="bw">🌓 File màu → Trắng đen</button>
     </div></div>
     <div class="tool-body">
       <div class="mg-main">
         <div class="mg-drop" id="ptDrop">📂 <b>Bấm để chọn</b> hoặc kéo thả file / cả thư mục vào đây <small id="ptAccept"></small><small>Dán ảnh đã copy: Ctrl + V</small></div>
         <div class="mg-list" id="ptList"></div>
         <div class="bv hidden" id="ptView">
-          <div class="bv-bar"><b id="bvPos"></b><span class="spacer"></span>
+          <div class="bv-bar"><b id="bvPos"></b><span class="bv-msg" id="bvMsg"></span><span class="spacer"></span>
             <div class="seg" id="bvRaw"><button data-v="0" class="on">Kết quả</button><button data-v="1">Bản gốc</button></div>
             <div class="seg" id="bvBig"><button data-v="0" class="on">Xem lướt</button><button data-v="1">Trang to</button></div>
           </div>
@@ -2821,7 +2880,7 @@ function saveAsk(blob, filename){ return new Promise(done => {
     <p class="sv-name"><b>${esc(filename)}</b> · ${fmtSize(blob.size)}</p>
     <div class="sv-acts"><button class="btn primary" id="svPick">📂 Chọn thư mục và lưu…</button><button class="btn" id="svDl">⬇ Tải về thư mục Tải xuống</button></div>
     <label class="chk"><input type="checkbox" id="svAlways"> Lần sau tải thẳng về thư mục Tải xuống, không hỏi</label>
-    <div class="sub-hint">Đổi lại được trong <b>Giao diện → Khi lưu file</b>. Phím tắt: Enter để chọn thư mục, Esc để hủy.</div>
+    <div class="sub-hint">Đổi lại được trong <b>Tùy biến giao diện → Khi lưu file</b>. Phím tắt: Enter để chọn thư mục, Esc để hủy.</div>
     <div style="text-align:right;margin-top:6px"><button class="btn sm ghost" id="svCancel">Hủy</button></div></div>`;
   document.body.appendChild(m);
   const close = () => { m.remove(); document.removeEventListener('keydown', key, true); };
@@ -2984,7 +3043,7 @@ async function routeFiles(files, zone){
   if (zone === 'merge') return openMergeWith(files);
   if (off.length){
     const rest = files.filter(f => !isOffice(f));
-    return openMergeWith(files, `Có ${off.length} file Word / Excel / PowerPoint → mở công cụ Gộp file PDF${rest.length ? ' (gộp chung với các file còn lại)' : ''}`);
+    return openMergeWith(files, `Có ${off.length} file Word / Excel / PowerPoint → mở công cụ Hợp nhất PDF${rest.length ? ' (gộp chung với các file còn lại)' : ''}`);
   }
   return addFiles(files);
 }
@@ -3929,6 +3988,7 @@ async function mgAdd(list){
   if (warns.size) toast(`PowerPoint: phần ${[...warns].join(', ')} chưa vẽ được (chỉ hiện khung). Cần giống hệt thì trong PowerPoint chọn "Lưu dưới dạng PDF" rồi gộp file PDF đó.`);
 }
 const mgHistSoon = ms => { if (typeof MG_H !== 'undefined') MG_H.soon(ms); };
+const EYE = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/></svg>';
 function mgRender(){
   mgHistSoon(0);
   $('#mgList').innerHTML = MG.items.map((it, i) => `
@@ -3938,7 +3998,7 @@ function mgRender(){
       <div class="mg-info"><b title="${esc(it.name)}">${esc(it.name)}</b>
         <small><span class="ftag ${it.kind === 'office' ? 'f-' + it.sub.toLowerCase() : 'f-' + it.kind}">${it.kind === 'img' ? 'Ảnh' : it.kind === 'scan' ? 'Scan' : it.kind === 'office' ? it.sub : 'PDF'}</span>${it.kind === 'img' ? '' : `${it.pages} trang`}${it.rot ? ` · xoay ${it.rot * 90}°` : ''}</small></div>
       ${it.pages > 1 ? `<input class="mg-range" placeholder="Tất cả ${it.pages} trang" value="${esc(it.range)}" title="Trang cần lấy, ví dụ: 1-3, 5, 8-">` : ''}
-      <div class="acts"><button data-act="up" title="Lên trên">↑</button><button data-act="down" title="Xuống dưới">↓</button><button data-act="rot" title="Xoay 90°">⟳</button><button data-act="del" title="Bỏ khỏi danh sách">✕</button></div>
+      <div class="acts"><button data-act="view" title="Mở xem file này">${EYE}</button><button data-act="up" title="Lên trên">↑</button><button data-act="down" title="Xuống dưới">↓</button><button data-act="rot" title="Xoay 90°">⟳</button><button data-act="del" title="Bỏ khỏi danh sách">✕</button></div>
     </div>`).join('') || '<div class="ed-hint" style="text-align:center;padding:40px 10px">Chưa có file nào. Thêm file Word, Excel, PowerPoint, PDF hoặc ảnh ở ô phía trên.</div>';
   mgSum();
 }
@@ -4040,6 +4100,7 @@ $('#mgFromScan').addEventListener('click', async () => {
 {
   const L = $('#mgList'), find = el => MG.items.find(x => x.id === +el.closest('.mg-item').dataset.id);
   L.addEventListener('click', e => {
+    if (fvRowHit(e)){ const it = find(e.target); fvOpen(fvPages(it), null, 'raw', 0); return; }
     const b = e.target.closest('button[data-act]'); if (!b) return;
     const it = find(b), i = MG.items.indexOf(it), act = b.dataset.act;
     if (act === 'del') MG.items.splice(i, 1);
@@ -4081,11 +4142,11 @@ const PTL = { tool: 'split', items: [], uid: 0, opt: {
   bw: { kind: 'bw', dark: 50, dpi: 200, out: 'each', paper: 'a4' }
 } };
 const PT_INFO = {
-  split: { title: '✄ Tách trang PDF', sub: 'lấy một số trang, hoặc chia 1 file thành nhiều file', uses: it => it.kind === 'pdf', accept: 'File PDF' },
+  split: { title: '✄ Trích trang', sub: 'lấy một số trang, hoặc chia 1 file thành nhiều file', uses: it => it.kind === 'pdf', accept: 'File PDF' },
   compress: { title: '🗜 Nén PDF', sub: 'giảm dung lượng để gửi email, Zalo', uses: it => it.kind === 'pdf', accept: 'File PDF · chọn được nhiều file cùng lúc' },
   num: { title: '🔢 Đánh số trang', sub: 'số trang, đầu trang, chân trang', uses: it => it.kind === 'pdf', accept: 'File PDF · chọn được nhiều file cùng lúc' },
   idcard: { title: '🪪 Ghép 2 mặt CCCD', sub: 'mặt trước và mặt sau lên 1 trang A4', uses: it => it.kind !== 'pdf', accept: 'Ảnh mặt trước, mặt sau (JPG, PNG, HEIC…) · cứ 2 ảnh thành 1 trang A4' },
-  bw: { title: '🌓 Trắng đen hàng loạt', sub: 'chuyển nhiều file có màu thành trắng đen hoặc xám', uses: () => true, accept: 'File PDF và ảnh · chọn được nhiều file cùng lúc' }
+  bw: { title: '🌓 File màu → Trắng đen', sub: 'chuyển nhiều file có màu thành trắng đen hoặc xám', uses: () => true, accept: 'File PDF và ảnh · chọn được nhiều file cùng lúc' }
 };
 const ptName = () => PT_INFO[PTL.tool].title.replace(/^\S+\s/, '');
 const ptBase = n => (n || 'file').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, '_');
@@ -4109,8 +4170,9 @@ function ptList(){
       <span class="no">${i + 1}</span>
       <div class="mg-thumb" style="background-image:url(${it.thumb});transform:rotate(${it.rot * 90}deg)"></div>
       <div class="mg-info"><b title="${esc(it.name)}">${esc(it.name)}</b>
-        <small><span class="ftag f-${it.kind === 'pdf' ? 'pdf' : it.kind}">${it.kind === 'pdf' ? 'PDF' : it.kind === 'scan' ? 'Scan' : 'Ảnh'}</span>${it.kind === 'pdf' ? it.pages + ' trang' : ''}${PTL.tool === 'idcard' && use ? `${k % 2 ? 'Mặt sau' : 'Mặt trước'} · trang A4 số ${(k >> 1) + 1}` : ''}</small></div>
-      <div class="acts"><button data-act="up" title="Lên trên">↑</button><button data-act="down" title="Xuống dưới">↓</button>${it.kind !== 'pdf' ? '<button data-act="rot" title="Xoay 90°">⟳</button>' : ''}<button data-act="del" title="Bỏ khỏi danh sách">✕</button></div>
+        <small><span class="ftag f-${it.kind === 'pdf' ? 'pdf' : it.kind}">${it.kind === 'pdf' ? 'PDF' : it.kind === 'scan' ? 'Scan' : 'Ảnh'}</span>${[it.kind === 'pdf' ? it.pages + ' trang' : '', it.file && PTL.tool !== 'compress' ? fmtSize(it.file.size) : ''].filter(Boolean).join(' · ')}${PTL.tool === 'idcard' && use ? `${k % 2 ? 'Mặt sau' : 'Mặt trước'} · trang A4 số ${(k >> 1) + 1}` : ''}</small></div>
+      ${PTL.tool === 'compress' && use ? `<div class="pt-size" data-id="${it.id}"></div>` : ''}
+      <div class="acts"><button data-act="view" title="Mở xem file này">${EYE}</button><button data-act="up" title="Lên trên">↑</button><button data-act="down" title="Xuống dưới">↓</button>${it.kind !== 'pdf' ? '<button data-act="rot" title="Xoay 90°">⟳</button>' : ''}<button data-act="del" title="Bỏ khỏi danh sách">✕</button></div>
     </div>`;
   }).join('') || `<div class="ed-hint" style="text-align:center;padding:40px 10px">Chưa có file nào. Thêm ${esc(I.accept.split(' · ')[0].toLowerCase())} ở ô phía trên.</div>`;
   ptSideSync();
@@ -4262,25 +4324,30 @@ async function ptIdcardPdf(items, o, max = 2400, title = 'CCCD 2 mặt'){
   out.setTitle(title); out.setCreator('Ảnh → PDF Scan (offline)');
   return { data: await ptBytes(out), out };
 }
+function ptGroups(it, n){
+  const o = PTL.opt.split;
+  if (o.mode === 'range'){
+    const r = o.range.trim() && parseRange(o.range, n);
+    if (!r) throw new Error(`ô "Trang cần lấy" chưa đúng (file "${it.name}" có ${n} trang), ví dụ 1-3, 5`);
+    return [{ idx: r, tag: o.range.replace(/\s+/g, '').replace(/[,;]+/g, '_') }];
+  }
+  if (o.mode === 'groups'){
+    const parts = o.groups.split(/[;\n]+/).map(s => s.trim()).filter(Boolean);
+    if (!parts.length) throw new Error('hãy nhập các khoảng, ví dụ 1-3; 4-6; 7-');
+    return parts.map(p => { const r = parseRange(p, n); if (!r) throw new Error(`khoảng "${p}" không đúng (file "${it.name}" có ${n} trang)`); return { idx: r, tag: p.replace(/\s+/g, '').replace(/,+/g, '_') }; });
+  }
+  const k = Math.max(1, Math.floor(+o.every || 1)), groups = [];
+  for (let a = 0; a < n; a += k){ const b = Math.min(n, a + k); groups.push({ idx: [...Array(b - a).keys()].map(j => a + j), tag: b - a === 1 ? String(a + 1) : `${a + 1}-${b}` }); }
+  return groups;
+}
+const PT_JPG = { light: [170, 0.8], mid: [130, 0.68], strong: [96, 0.5] };
 const PT_RUN = {
   async split(items){
     const o = PTL.opt.split, { PDFDocument } = await ensurePdfLib(), outs = []; let locked = 0;
     for (let i = 0; i < items.length; i++){
       const it = items[i]; setBusy(i / items.length, it.name); await sleep(0); ptCancel();
       const L = await ptLoadLib(it); if (L.locked) locked++;
-      const doc = L.doc, n = doc.getPageCount(), base = ptBase(it.name); let groups;
-      if (o.mode === 'range'){
-        const r = o.range.trim() && parseRange(o.range, n);
-        if (!r) throw new Error(`ô "Trang cần lấy" chưa đúng (file "${it.name}" có ${n} trang), ví dụ 1-3, 5`);
-        groups = [{ idx: r, tag: o.range.replace(/\s+/g, '').replace(/[,;]+/g, '_') }];
-      } else if (o.mode === 'groups'){
-        const parts = o.groups.split(/[;\n]+/).map(s => s.trim()).filter(Boolean);
-        if (!parts.length) throw new Error('hãy nhập các khoảng, ví dụ 1-3; 4-6; 7-');
-        groups = parts.map(p => { const r = parseRange(p, n); if (!r) throw new Error(`khoảng "${p}" không đúng (file "${it.name}" có ${n} trang)`); return { idx: r, tag: p.replace(/\s+/g, '').replace(/,+/g, '_') }; });
-      } else {
-        const k = Math.max(1, Math.floor(+o.every || 1)); groups = [];
-        for (let a = 0; a < n; a += k){ const b = Math.min(n, a + k); groups.push({ idx: [...Array(b - a).keys()].map(j => a + j), tag: b - a === 1 ? String(a + 1) : `${a + 1}-${b}` }); }
-      }
+      const doc = L.doc, base = ptBase(it.name), groups = ptGroups(it, doc.getPageCount());
       for (const g of groups){
         ptCancel();
         const out = await PDFDocument.create(); (await out.copyPages(doc, g.idx)).forEach(p => out.addPage(p));
@@ -4293,7 +4360,7 @@ const PT_RUN = {
     return `✔ Đã tách thành ${outs.length} file${outs.length > 1 ? ' (gói .zip)' : ''} · ${fmtSize(size)}${locked ? ' · file bị khóa quyền nên trang được chuyển thành ảnh' : ''}`;
   },
   async compress(items){
-    const o = PTL.opt.compress, { PDFDocument } = await ensurePdfLib(), L = { light: [170, 0.8], mid: [130, 0.68], strong: [96, 0.5] }[o.level];
+    const o = PTL.opt.compress, { PDFDocument } = await ensurePdfLib(), L = PT_JPG[o.level];
     const outs = [], rows = []; let before = 0, after = 0;
     for (let i = 0; i < items.length; i++){
       const it = items[i], orig = new Uint8Array(await fileBuf(it.file)); let data = null;
@@ -4313,13 +4380,11 @@ const PT_RUN = {
         out.setTitle(ptBase(it.name)); out.setProducer('Ảnh → PDF Scan'); data = await ptBytes(out);
       }
       const kept = !data || data.length >= orig.length; if (kept) data = orig;
-      before += orig.length; after += data.length; rows.push([it.name, orig.length, data.length, kept]);
+      before += orig.length; after += data.length; rows.push([it.name, orig.length, data.length, kept]); EST.map.set(estKey(it), { size: data.length, kept, exact: true });
       outs.push({ name: ptBase(it.name) + (kept ? '' : '_nen') + '.pdf', data });
     }
     setBusy(1, 'Đang ghi file…'); await sleep(0);
-    ptSave(outs, 'PDF_da_nen.zip');
-    const res = $('#ptRes');
-    if (res) res.innerHTML = `<table class="pt-res"><tr><td><b>File</b></td><td><b>Trước</b></td><td><b>Sau</b></td></tr>${rows.map(r => `<tr><td title="${esc(r[0])}">${esc(r[0])}</td><td>${fmtSize(r[1])}</td><td>${r[3] ? 'giữ nguyên' : fmtSize(r[2]) + ` (−${Math.round((1 - r[2] / r[1]) * 100)}%)`}</td></tr>`).join('')}</table>`;
+    ptSave(outs, 'PDF_da_nen.zip'); ptCompSync();
     const kept = rows.filter(r => r[3]).length;
     return `✔ Đã nén ${rows.length} file: ${fmtSize(before)} → ${fmtSize(after)}${after < before ? ` (giảm ${Math.round((1 - after / before) * 100)}%)` : ''}${kept ? ` · ${kept} file đã nhẹ sẵn nên giữ nguyên` : ''}`;
   },
@@ -4402,15 +4467,15 @@ const PT_SIDE = {
     <div class="field" data-show="mode=every"><label class="lb">Số trang mỗi file</label><input class="num" type="number" min="1" step="1" data-o="every" style="width:90px">
       <div class="sub-hint">Gõ 1 để mỗi trang thành 1 file. Tải về gói .zip.</div></div>
     <div class="note" id="ptInfo"></div>
-    <button class="btn primary block" id="ptGo" style="margin-top:auto">⬇ Tách &amp; tải về</button>`,
+    <button class="btn primary block" id="ptGo" style="margin-top:auto">⬇ Trích &amp; tải về</button>`,
   compress: () => `
+    <div class="pt-sum" id="ptCompSum"></div>
     <div class="field"><label class="lb">Mức nén</label>
       <div class="seg full" data-o="level"><button data-v="keep">Giữ chữ</button><button data-v="light">Nhẹ</button><button data-v="mid">Vừa</button><button data-v="strong">Mạnh</button></div></div>
     <div class="note" id="ptInfo"></div>
     <label class="chk" data-show="level=light"><input type="checkbox" data-o="gray"> Chuyển sang xám (nhẹ thêm)</label>
     <label class="chk" data-show="level=mid"><input type="checkbox" data-o="gray"> Chuyển sang xám (nhẹ thêm)</label>
     <label class="chk" data-show="level=strong"><input type="checkbox" data-o="gray"> Chuyển sang xám (nhẹ thêm)</label>
-    <div id="ptRes"></div>
     <button class="btn primary block" id="ptGo" style="margin-top:auto">⬇ Nén &amp; tải về</button>`,
   num: () => `
     <div class="field"><label class="lb">Vị trí số trang</label>
@@ -4426,7 +4491,6 @@ const PT_SIDE = {
     <div class="field"><label class="lb">Đầu trang (giữa, phía trên)</label><input type="text" data-o="head" placeholder="Ví dụ: CÔNG TY ABC – HỒ SƠ DỰ THẦU"></div>
     <div class="field"><label class="lb">Chân trang (bên trái, phía dưới)</label><input type="text" data-o="foot" placeholder="Ví dụ: Bản sao ngày {ngay}">
       <div class="sub-hint">Gõ {n} là số trang, {N} là tổng số trang, {ngay} là ngày hôm nay.</div></div>
-    <canvas class="pt-prev" id="ptPrev" width="10" height="10"></canvas>
     <button class="btn primary block" id="ptGo" style="margin-top:auto">⬇ Đánh số &amp; tải về</button>`,
   idcard: () => `
     <button class="btn block" id="ptFromScan" title="Lấy các trang đang chỉnh ở màn hình chính (đã cắt 4 góc, lọc màu)">＋ Lấy các trang đang scan</button>
@@ -4494,7 +4558,7 @@ function ptSideSync(src){
   });
   side.querySelectorAll('[data-show]').forEach(el => { const [k, v] = el.dataset.show.split('='); el.classList.toggle('hidden', String(o[k]) !== v); });
   const inf = $('#ptInfo'); if (inf) inf.innerHTML = PT_NOTE[PTL.tool] ? PT_NOTE[PTL.tool]() : '';
-  ptPrevSoon(); bvSync();
+  ptPrevSoon(); bvSync(); ptCompSync();
 }
 
 /* --- Xem trước nhỏ: số trang, bố cục CCCD, kết quả trắng đen --- */
@@ -4539,55 +4603,94 @@ async function ptPreview(){
   } catch(e){ console.warn(e); }
 }
 
-/* --- Xem trước trắng đen: lướt hết các trang, chỉ vẽ trang đang nhìn thấy nên file dài vẫn nhẹ --- */
-const BV = { key: '', ver: 0, tone: '', big: false, raw: false, docs: new Map(), seen: new Set(), run: false, io: null };
+/* --- Xem trước: lướt hết các trang (Trích trang, Đánh số, Trắng đen), chỉ vẽ trang đang nhìn thấy nên file dài vẫn nhẹ --- */
+const BV = { key: '', ver: 0, tone: '', big: false, raw: false, docs: new Map(), base: new Map(), seen: new Set(), run: false, io: null, err: '' };
+const BV_TOOLS = ['split', 'num', 'bw'];
+const docOf = (map, it) => { if (!map.has(it)) map.set(it, ptPdfjs(it)); return map.get(it); };
+const dropDoc = (map, it) => { const d = map.get(it); map.delete(it); d && d.then(x => x.destroy()).catch(() => {}); };
+const fvPages = it => [...Array(it.pages).keys()].map(k => ({ it, n: k + 1, cap: `${it.pages > 1 ? `Trang ${k + 1}/${it.pages} · ` : ''}${it.name}` }));
+/* Danh sách trang sẽ thấy: bản gốc, hoặc kết quả theo tùy chọn hiện tại */
+function ptEntries(raw){
+  const items = PTL.items.filter(PT_INFO[PTL.tool].uses); BV.err = '';
+  if (raw || PTL.tool !== 'split') return items.flatMap(fvPages);
+  try {
+    return items.flatMap(it => ptGroups(it, it.pages).flatMap((g, gi, all) => g.idx.map((p, k) => {
+      const out = `${ptBase(it.name)}_trang_${g.tag}.pdf`, one = all.every(x => x.idx.length === 1);
+      return { it, n: p + 1, out, of: g.idx.length, k: k + 1, head: !k && !one ? `${out} · ${g.idx.length} trang` : '', cap: one ? out : `Trang ${k + 1}/${g.idx.length} · trang gốc ${p + 1}` };
+    })));
+  } catch (e){ const o = PTL.opt.split; BV.err = !(o.mode === 'range' ? o.range : o.groups).trim() ? 'Gõ trang cần lấy ở khung bên phải để xem kết quả. Đang hiện bản gốc.' : 'Ô chọn trang chưa đúng. Đang hiện bản gốc.'; return []; }
+}
 function bvSync(){
-  const on = PTL.tool === 'bw' && PTL.items.length > 0, box = $('#ptView'), o = PTL.opt.bw;
+  const on = BV_TOOLS.includes(PTL.tool) && PTL.items.some(PT_INFO[PTL.tool].uses), box = $('#ptView'), o = PTL.opt[PTL.tool];
   box.classList.toggle('hidden', !on); $('#ptModal .mg-main').classList.toggle('has-view', on);
-  for (const [id, d] of BV.docs) if (!on || !PTL.items.some(x => x.id === id)){ BV.docs.delete(id); d.then(x => x.destroy()).catch(() => {}); }
-  if (!on){ BV.key = ''; BV.seen.clear(); $('#bvScroll').replaceChildren(); return; }
-  const key = JSON.stringify([PTL.items.map(x => [x.id, x.rot]), o.paper, BV.big]), tone = JSON.stringify([o.kind, o.dark, BV.raw]);
+  for (const it of [...BV.docs.keys()]) if (!on || !PTL.items.includes(it)) dropDoc(BV.docs, it);
+  if (!on){ BV.key = ''; BV.seen.clear(); BV.base.clear(); $('#bvScroll').replaceChildren(); return; }
+  let list = ptEntries(BV.raw); const err = BV.err; if (!list.length) list = ptEntries(true);
+  $('#bvMsg').textContent = err;
+  const key = JSON.stringify([PTL.tool, list.map(e => [e.it.id, e.it.rot, e.n, e.cap, e.head]), PTL.tool === 'bw' && o.paper, BV.big]), tone = JSON.stringify([PTL.tool, o, BV.raw]);
   if (tone !== BV.tone){ BV.tone = tone; BV.ver++; }
-  if (key !== BV.key){ BV.key = key; bvBuild(); }
+  if (key !== BV.key){ BV.key = key; bvBuild(list); }
   bvPump();
 }
-function bvBuild(){
-  const S = $('#bvScroll'), keep = bvAt(), kid = keep && keep.dataset.k; S.classList.toggle('big', BV.big);
+const bvFigs = () => [...$('#bvScroll').querySelectorAll('figure')];
+function bvBuild(list){
+  const S = $('#bvScroll'), keep = bvAt(), kid = keep && S.scrollTop > 0 && keep.dataset.k; S.classList.toggle('big', BV.big);
   BV.seen.clear(); BV.io && BV.io.disconnect();
   BV.io = new IntersectionObserver(es => {
     for (const e of es){ const f = e.target; if (e.isIntersecting) BV.seen.add(f); else { BV.seen.delete(f); f._base = null; f._ver = -1; f.firstChild.replaceChildren(); } }
     bvPump();
   }, { root: S, rootMargin: '500px 0px' });
-  const out = [];
-  for (const it of PTL.items) for (let n = 1; n <= it.pages; n++){
-    const f = document.createElement('figure'), a4 = it.kind !== 'pdf' && PTL.opt.bw.paper !== 'fit', sz = it.sizes && it.sizes[n - 1] || [210, 297];
-    f.dataset.k = it.id + '_' + n; f._it = it; f._n = n; f._ver = -1;
-    f.innerHTML = `<div class="pr-sheet" title="${BV.big ? 'Bấm để về xem lướt' : 'Bấm để xem to'}" style="aspect-ratio:${a4 ? '210/297' : sz[0] + '/' + sz[1]}"></div><figcaption>${it.pages > 1 ? `Trang ${n}/${it.pages} · ` : ''}${esc(it.name)}</figcaption>`;
-    out.push(f);
+  const out = [], all = [];
+  for (const e of list){
+    if (e.head){ const h = document.createElement('div'); h.className = 'bv-head'; h.textContent = e.head; all.push(h); }
+    const f = document.createElement('figure'), a4 = PTL.tool === 'bw' && e.it.kind !== 'pdf' && PTL.opt.bw.paper !== 'fit', sz = e.it.sizes && e.it.sizes[e.n - 1] || [210, 297];
+    f.dataset.k = e.it.id + '_' + e.n; f._e = e; f._ver = -1;
+    f.innerHTML = `<div class="pr-sheet" title="Bấm để mở xem to" style="aspect-ratio:${a4 ? '210/297' : sz[0] + '/' + sz[1]}"></div><figcaption title="${esc(e.cap)}">${esc(e.cap)}</figcaption>`;
+    out.push(f); all.push(f);
   }
-  S.replaceChildren(...out); out.forEach(f => BV.io.observe(f));
-  const back = kid && out.find(f => f.dataset.k === kid); if (back) bvGo(back); bvPos();
+  S.replaceChildren(...all); out.forEach(f => BV.io.observe(f));
+  const back = kid && out.find(f => f.dataset.k === kid); if (back) bvGo(back); else S.scrollTop = 0; bvPos();
 }
 const bvGo = f => { const S = $('#bvScroll'); S.scrollTop += f.getBoundingClientRect().top - S.getBoundingClientRect().top - 12; };
-function bvAt(){ const S = $('#bvScroll'), top = S.getBoundingClientRect().top + 60; return [...S.children].find(f => f.getBoundingClientRect().bottom > top); }
-function bvPos(){ const S = $('#bvScroll'), f = bvAt(), n = S.children.length, end = S.scrollTop > 0 && S.scrollTop + S.clientHeight >= S.scrollHeight - 4; $('#bvPos').textContent = f ? `Trang ${end ? n : [...S.children].indexOf(f) + 1} / ${n}` : ''; }
-async function bvBase(f){
-  const it = f._it, W = BV.big ? 1300 : 600;
+function bvAt(){ const top = $('#bvScroll').getBoundingClientRect().top + 60; return bvFigs().find(f => f.getBoundingClientRect().bottom > top); }
+function bvPos(){ const S = $('#bvScroll'), F = bvFigs(), f = bvAt(), n = F.length, end = S.scrollTop > 0 && S.scrollTop + S.clientHeight >= S.scrollHeight - 4; $('#bvPos').textContent = f ? `Trang ${end ? n : F.indexOf(f) + 1} / ${n}` : ''; }
+/* Vẽ 1 trang của file bất kỳ ra ảnh. Trả về {c, w, h}: ảnh và khổ trang (pt) */
+async function pageRaster(docs, it, n, dpi){
+  let c;
   if (it.kind === 'pdf'){
-    if (!BV.docs.has(it.id)) BV.docs.set(it.id, ptPdfjs(it));
-    const sz = it.sizes && it.sizes[f._n - 1] || [595, 842];
-    return (await ptPageCanvas(await BV.docs.get(it.id), f._n, W / sz[0] * 72)).c;
+    const r = await ptPageCanvas(await docOf(docs, it), n, dpi); if (!it.rot) return r;
+    c = drawToCanvas(r.c, Math.max(r.c.width, r.c.height), it.rot, '#fff'); return it.rot % 2 ? { c, w: r.h, h: r.w } : { c, w: r.w, h: r.h };
   }
-  return ptImgCanvas(it, Math.round(W * 1.35));
+  const px = Math.round(842 / 72 * dpi);
+  if (it.data){ const g = it.data[n - 1], b = await createImageBitmap(g.blob); c = drawToCanvas(b, Math.round(Math.max(g.w, g.h) / 72 * dpi), it.rot, '#fff'); b.close(); return it.rot % 2 ? { c, w: g.h, h: g.w } : { c, w: g.w, h: g.h }; }
+  c = it.kind === 'scan' && !it.page ? drawToCanvas(await renderPage(state.pages[n - 1], px), px, it.rot, '#fff') : await ptImgCanvas(it, px);
+  const k = 842 / Math.max(c.width, c.height); return { c, w: c.width * k, h: c.height * k };
+}
+/* Áp tùy chọn của công cụ lên ảnh 1 trang, giống file sẽ xuất ra */
+function pageResult(e, r, raw){
+  const it = e.it, a4 = PTL.tool === 'bw' && it.kind !== 'pdf' && PTL.opt.bw.paper !== 'fit'; let c = r.c;
+  if (PTL.tool === 'bw' && !raw) ptTone(c, PTL.opt.bw);
+  if (PTL.tool === 'num' && !raw){
+    const x = c.getContext('2d'), k = c.width / r.w;
+    for (const m of ptNumMarks(PTL.opt.num, e.n - 1, it.pages, r.w, r.h)){
+      x.font = `${m.fs * k}px "Times New Roman", Times, serif`; x.fillStyle = '#000'; x.textAlign = m.a === 'c' ? 'center' : m.a === 'r' ? 'right' : 'left'; x.textBaseline = 'alphabetic';
+      x.fillText(m.t, m.x * k, c.height - m.y * k);
+    }
+  }
+  if (!a4 || (raw && !BV.a4raw)) return { c, w: r.w, h: r.h };
+  const land = c.width > c.height, pw = land ? 297 : 210, ph = land ? 210 : 297, z = 1 / Math.min((pw - 20) / c.width, (ph - 20) / c.height);   // ảnh đặt trên tờ A4, lề 10 mm
+  const o = mk(pw * z, ph * z), x = o.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, o.width, o.height); x.drawImage(c, (o.width - c.width) / 2, (o.height - c.height) / 2);
+  return { c: o, w: pw * MMPT, h: ph * MMPT };
+}
+async function bvBase(e){
+  const W = BV.big ? 1300 : 600, k = [e.it.id, e.it.rot, e.n, W].join('_'); if (BV.base.has(k)) return BV.base.get(k);
+  const sz = e.it.sizes && e.it.sizes[e.n - 1] || [595, 842], r = await pageRaster(BV.docs, e.it, e.n, W / sz[0] * 72);
+  BV.base.set(k, r); while (BV.base.size > (BV.big ? 8 : 24)) BV.base.delete(BV.base.keys().next().value);
+  return r;
 }
 function bvDraw(f){
-  const b = f._base, c = mk(b.width, b.height), box = f.firstChild, a4 = f._it.kind !== 'pdf' && PTL.opt.bw.paper !== 'fit';
-  g2d(c).drawImage(b, 0, 0); if (!BV.raw) ptTone(c, PTL.opt.bw);
-  let out = c;
-  if (a4){ // ảnh đặt trên tờ A4, lề 10 mm, đúng như file xuất ra
-    const land = c.width > c.height, pw = land ? 297 : 210, ph = land ? 210 : 297, k = Math.min((pw - 20) / c.width, (ph - 20) / c.height), z = 1 / k;
-    out = mk(pw * z, ph * z); const x = out.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, out.width, out.height); x.drawImage(c, (out.width - c.width) / 2, (out.height - c.height) / 2);
-  }
+  const b = f._base, c = mk(b.c.width, b.c.height), box = f.firstChild; g2d(c).drawImage(b.c, 0, 0);
+  BV.a4raw = true; const out = pageResult(f._e, { c, w: b.w, h: b.h }, BV.raw).c; BV.a4raw = false;
   box.style.aspectRatio = out.width + '/' + out.height; box.replaceChildren(out);
 }
 async function bvPump(){
@@ -4598,18 +4701,137 @@ async function bvPump(){
       const todo = [...BV.seen].filter(f => f.isConnected && f._ver !== BV.ver); if (!todo.length || $('#ptModal').classList.contains('hidden')) break;
       const dist = f => { const r = f.getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - mid); };
       const f = todo.sort((a, b) => dist(a) - dist(b))[0], ver = BV.ver;
-      try { if (!f._base){ const b = await bvBase(f); if (!BV.seen.has(f)) continue; f._base = b; } bvDraw(f); }
+      try { if (!f._base){ const b = await bvBase(f._e); if (!BV.seen.has(f)) continue; f._base = b; } bvDraw(f); }
       catch(e){ console.warn(e); f.firstChild.textContent = 'Không xem trước được trang này'; }
       f._ver = ver; await sleep(0);
     }
   } finally { BV.run = false; }
 }
 $('#bvScroll').addEventListener('scroll', () => requestAnimationFrame(bvPos));
-$('#bvScroll').addEventListener('click', e => { const f = e.target.closest('.pr-sheet') && e.target.closest('figure'); if (!f) return; const k = f.dataset.k; bvSet('big', !BV.big); const g = $(`#bvScroll [data-k="${k}"]`); if (g) bvGo(g); });
+$('#bvScroll').addEventListener('click', e => {
+  const f = e.target.closest('.pr-sheet') && e.target.closest('figure'); if (!f) return;
+  const res = ptEntries(false), i = bvFigs().indexOf(f), raw = BV.raw || !res.length; fvOpen(ptEntries(true), res, raw ? 'raw' : 'res', i);
+});
 const bvSet = (k, v) => { BV[k] = v; $$(k === 'big' ? '#bvBig button' : '#bvRaw button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === v)); bvSync(); };
 $('#bvBig').addEventListener('click', e => { const b = e.target.closest('button'); if (b) bvSet('big', b.dataset.v === '1'); });
 $('#bvRaw').addEventListener('click', e => { const b = e.target.closest('button'); if (b) bvSet('raw', b.dataset.v === '1'); });
-$('#ptList').addEventListener('click', e => { if (PTL.tool !== 'bw' || e.target.closest('button')) return; const r = e.target.closest('.mg-item'), f = r && $(`#bvScroll [data-k="${r.dataset.id}_1"]`); if (f) bvGo(f); });
+
+/* --- Cửa sổ xem file: bản gốc / kết quả, chuyển trang, phóng to, kéo để di chuyển --- */
+const FV = { raw: [], res: null, mode: 'raw', i: 0, fit: 'page', z: 1, docs: new Map(), tok: 0, cur: null, back: null };
+const fvRowHit = e => { const b = e.target.closest('button'); return b ? b.dataset.act === 'view' : !e.target.closest('input,.grip') && !!e.target.closest('.mg-thumb,.mg-info,.pt-size'); };
+const fvList = () => FV.mode === 'res' ? FV.res : FV.raw;
+function fvOpen(raw, res, mode, i){
+  if (!raw.length) return;
+  FV.raw = raw; FV.res = res && res.length ? res : null; FV.mode = FV.res ? mode : 'raw'; FV.i = clamp(i, 0, fvList().length - 1); FV.fit = 'page'; FV.cur = null; FV.back = document.activeElement;
+  $('#viewModal').classList.remove('hidden'); $('#fvMode').classList.toggle('hidden', !FV.res); $('#fvPage').replaceChildren(); $('#fvStage').focus(); fvShow();
+}
+function fvClose(){ FV.tok++; $('#viewModal').classList.add('hidden'); $('#fvPage').replaceChildren(); [...FV.docs.keys()].forEach(it => dropDoc(FV.docs, it)); FV.raw = []; FV.res = FV.cur = null; FV.back && FV.back.focus && FV.back.focus(); }
+function fvGo(i){ i = clamp(i, 0, fvList().length - 1); if (i !== FV.i){ FV.i = i; fvShow(true); } else $('#fvNo').value = i + 1; }
+async function fvDraw(e, dpi){
+  const res = FV.mode === 'res', L = res && PTL.tool === 'compress' && PT_JPG[PTL.opt.compress.level], r = await pageRaster(FV.docs, e.it, e.n, L ? L[0] : dpi);
+  if (!res) return r;
+  if (PTL.tool !== 'compress') return pageResult(e, r, false);
+  if (!L) return r;
+  if (PTL.opt.compress.gray) ptGray(r.c);
+  const b = await createImageBitmap(await canvasToBlob(r.c, 'image/jpeg', L[1])); r.c.getContext('2d').drawImage(b, 0, 0); b.close(); return Object.assign(r, { fix: true });   // đúng độ nét của file nén
+}
+async function fvShow(top){
+  const tok = ++FV.tok, list = fvList(), e = list[FV.i], res = FV.mode === 'res';
+  $('#fvTitle').textContent = `${res && e.out || e.it.name} – trang ${res && e.k || e.n}`;
+  $('#fvNo').value = FV.i + 1; $('#fvAll').textContent = list.length; $('#fvPrev').disabled = !FV.i; $('#fvNext').disabled = FV.i >= list.length - 1;
+  $$('#fvMode button').forEach(b => b.classList.toggle('on', b.dataset.v === FV.mode));
+  const size = e.it.file ? ' · ' + fmtSize(e.it.file.size) : '';
+  $('#fvInfo').textContent = !res ? `File gốc: ${e.it.name}, trang ${e.n}/${e.it.pages}${size}` : { split: `Kết quả trích trang: trang ${e.k}/${e.of} của file mới, lấy từ trang ${e.n} của "${e.it.name}"`, num: `Kết quả đánh số: ${e.it.name}, trang ${e.n}/${e.it.pages}`, bw: `Kết quả ${PTL.opt.bw.kind === 'gray' ? 'chuyển xám' : 'trắng đen'}: ${e.it.name}, trang ${e.n}/${e.it.pages}`, compress: PT_JPG[PTL.opt.compress.level] ? `Độ nét sau khi nén: ${e.it.name}, trang ${e.n}/${e.it.pages}` : `Mức "Giữ chữ" không đổi hình ảnh: ${e.it.name}, trang ${e.n}/${e.it.pages}` }[PTL.tool];
+  $('#fvStage').classList.add('wait');
+  try {
+    const r = await fvDraw(e, 110); if (tok !== FV.tok) return;
+    FV.cur = { e, r, dpi: 110 }; $('#fvPage').replaceChildren(r.c); if (top) $('#fvStage').scrollTop = 0; fvLay();
+  } catch (err){ if (tok === FV.tok){ console.warn(err); $('#fvPage').textContent = 'Không mở được trang này: ' + err.message; } }
+  if (tok === FV.tok) $('#fvStage').classList.remove('wait');
+}
+let fvT = 0;
+function fvLay(){
+  const C = FV.cur, S = $('#fvStage'); if (!C) return;
+  const w = C.r.w * 96 / 72, h = C.r.h * 96 / 72, W = S.clientWidth - 36, H = S.clientHeight - 36;
+  if (FV.fit === 'page') FV.z = Math.min(W / w, H / h); else if (FV.fit === 'width') FV.z = W / w;
+  FV.z = clamp(FV.z, 0.1, 4); C.r.c.style.width = w * FV.z + 'px'; C.r.c.style.height = h * FV.z + 'px';
+  $('#fvZ').textContent = Math.round(FV.z * 100) + '%'; $$('#fvFit button').forEach(b => b.classList.toggle('on', b.dataset.v === FV.fit));
+  clearTimeout(fvT); fvT = setTimeout(fvSharp, 160);
+}
+async function fvSharp(){   // phóng to thì vẽ lại cho nét
+  const C = FV.cur, tok = FV.tok; if (!C || C.r.fix) return;
+  const need = Math.min(360, FV.z * 96 * (devicePixelRatio || 1)); if (need <= C.dpi * 1.1) return;
+  try { const r = await fvDraw(C.e, need); if (tok !== FV.tok || FV.cur !== C) return; C.r = r; C.dpi = need; $('#fvPage').replaceChildren(r.c); fvLay(); } catch (e){ console.warn(e); }
+}
+function fvZoom(k, ev){
+  const S = $('#fvStage'), b = S.getBoundingClientRect(), px = ev ? ev.clientX - b.left : b.width / 2, py = ev ? ev.clientY - b.top : b.height / 2;
+  const fx = (S.scrollLeft + px) / S.scrollWidth, fy = (S.scrollTop + py) / S.scrollHeight;
+  FV.fit = ''; FV.z = clamp(FV.z * k, 0.1, 4); fvLay(); S.scrollLeft = fx * S.scrollWidth - px; S.scrollTop = fy * S.scrollHeight - py;
+}
+$('#fvClose').onclick = fvClose; $('#fvPrev').onclick = () => fvGo(FV.i - 1); $('#fvNext').onclick = () => fvGo(FV.i + 1);
+$('#fvIn').onclick = () => fvZoom(1.25); $('#fvOut').onclick = () => fvZoom(0.8);
+$('#fvNo').onchange = e => fvGo((parseInt(e.target.value, 10) || FV.i + 1) - 1); $('#fvNo').onfocus = e => e.target.select();
+$('#fvFit').onclick = e => { const b = e.target.closest('button'); if (b){ FV.fit = b.dataset.v; fvLay(); } };
+$('#fvMode').onclick = e => {
+  const b = e.target.closest('button'); if (!b || b.dataset.v === FV.mode) return;
+  const at = fvList()[FV.i]; FV.mode = b.dataset.v; const k = fvList().findIndex(x => x.it === at.it && x.n === at.n); FV.i = Math.max(0, k); fvShow();
+};
+$('#viewModal').addEventListener('mousedown', e => { if (e.target.id === 'viewModal') fvClose(); });
+$('#fvStage').addEventListener('wheel', e => { if (e.ctrlKey){ e.preventDefault(); fvZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e); } }, { passive: false });
+$('#fvStage').addEventListener('pointerdown', e => {
+  const S = $('#fvStage'); if (e.button || e.offsetX > S.clientWidth && e.target === S) return;
+  const x = e.clientX, y = e.clientY, l = S.scrollLeft, t = S.scrollTop, mv = m => { S.scrollLeft = l - m.clientX + x; S.scrollTop = t - m.clientY + y; }, up = () => { S.classList.remove('grab'); window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+  S.classList.add('grab'); window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+});
+new ResizeObserver(() => { if (!$('#viewModal').classList.contains('hidden')) fvLay(); }).observe($('#fvStage'));
+window.addEventListener('keydown', e => {
+  if ($('#viewModal').classList.contains('hidden')) return;
+  const inp = e.target.id === 'fvNo', k = e.key; e.stopImmediatePropagation();
+  if (k === 'Escape'){ e.preventDefault(); return fvClose(); }
+  if (inp && k === 'Enter') return e.target.blur();
+  if (e.ctrlKey || e.metaKey){ if ('sopezyv=-0'.includes(k.toLowerCase())) e.preventDefault(); if (k === '=' || k === '+') fvZoom(1.25); if (k === '-') fvZoom(0.8); return; }
+  if (inp || e.altKey) return;
+  const d = { ArrowLeft: -1, PageUp: -1, ArrowRight: 1, PageDown: 1 }[k];
+  if (d){ e.preventDefault(); fvGo(FV.i + d); }
+  else if (k === 'Home') fvGo(0); else if (k === 'End') fvGo(1e9);
+  else if (k === '+' || k === '=') fvZoom(1.25); else if (k === '-') fvZoom(0.8); else if (k === '0'){ FV.fit = 'page'; fvLay(); }
+}, true);
+
+/* --- Nén PDF: dung lượng trước và ước tính sau khi nén, tính ngay khi thêm file / đổi mức --- */
+const EST = { map: new Map(), run: false };
+const estKey = it => { const o = PTL.opt.compress; return `${it.id}|${o.level}|${o.level !== 'keep' && o.gray}`; };
+async function estOne(it, o){
+  const L = PT_JPG[o.level], orig = it.file.size;
+  if (!L){
+    let n = orig; try { const { PDFDocument } = await ensurePdfLib(); n = (await ptBytes(await PDFDocument.load(new Uint8Array(await fileBuf(it.file)).slice(), { updateMetadata: false }))).length; } catch (e) {}
+    return { size: Math.min(n, orig), kept: n >= orig, exact: true };
+  }
+  const pj = await ptPdfjs(it), N = pj.numPages, pick = N <= 4 ? [...Array(N).keys()] : [0, 1, 2, 3].map(k => Math.round(k * (N - 1) / 3)); let sum = 0;
+  try { for (const p of pick){ const r = await ptPageCanvas(pj, p + 1, L[0]); if (o.gray) ptGray(r.c); sum += (await canvasToBlob(r.c, 'image/jpeg', L[1])).size; await sleep(0); } } finally { pj.destroy(); }
+  const n = Math.round(sum / pick.length * N + 250 * N + 900); return { size: Math.min(n, orig), kept: n >= orig, exact: false };
+}
+function ptCompSync(){
+  const sum = $('#ptCompSum'); if (PTL.tool !== 'compress' || !sum) return;
+  const items = PTL.items.filter(PT_INFO.compress.uses), pct = (a, b) => Math.max(0, Math.round((1 - b / a) * 100)); let a = 0, b = 0, wait = 0, exact = true;
+  for (const it of items){
+    const e = EST.map.get(estKey(it)), el = $(`#ptList .pt-size[data-id="${it.id}"]`), s = it.file.size; a += s; if (e){ b += e.size; if (!e.exact) exact = false; } else wait++;
+    if (el) el.innerHTML = `<span><small>Trước</small><b>${fmtSize(s)}</b></span><i>→</i><span><small>${!e || e.exact || e.kept ? 'Sau' : 'Sau, khoảng'}</small><b>${!e ? 'đang tính…' : e.err ? 'không tính được' : e.kept ? 'giữ nguyên' : fmtSize(e.size)}</b></span><em>${!e || e.err ? '' : e.kept ? 'đã nhẹ sẵn' : `giảm ${pct(s, e.size)}%`}</em>`;
+  }
+  sum.innerHTML = `<div><span>Dung lượng trước</span><b>${items.length ? fmtSize(a) : '–'}</b></div><div><span>Sau khi nén${wait || exact ? '' : ' (ước tính)'}</span><b>${!items.length ? '–' : wait ? 'đang tính…' : fmtSize(b)}</b></div>${items.length && !wait ? `<div class="cut"><span>Giảm được</span><b>${pct(a, b)}%</b></div><div class="bar2"><i style="width:${clamp(b / a * 100, 2, 100)}%"></i></div>` : ''}`;
+  if (wait) estPump();
+}
+async function estPump(){
+  if (EST.run) return; EST.run = true;
+  try {
+    for (;;){
+      if (PTL.tool !== 'compress' || $('#ptModal').classList.contains('hidden')) break;
+      const it = PTL.items.find(x => PT_INFO.compress.uses(x) && !EST.map.has(estKey(x))); if (!it) break;
+      const key = estKey(it), o = Object.assign({}, PTL.opt.compress); let r;
+      try { r = await estOne(it, o); } catch (e){ console.warn(e); r = { size: it.file.size, kept: false, err: true, exact: false }; }
+      EST.map.set(key, r); ptCompSync(); await sleep(0);
+    }
+  } finally { EST.run = false; }
+}
 
 $$('[data-pt]').forEach(b => b.addEventListener('click', () => ptOpen(b.dataset.pt)));
 $('#ptTabs').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b){ PTL.tool = b.dataset.t; ptRenderAll(); } });
@@ -4617,6 +4839,7 @@ $('#ptClose').addEventListener('click', () => $('#ptModal').classList.add('hidde
 $('#ptDrop').addEventListener('click', () => $('#ptFile').click());
 $('#ptFile').addEventListener('change', e => { if (e.target.files.length) ptAdd(e.target.files); e.target.value = ''; });
 $('#ptList').addEventListener('click', e => {
+  if (fvRowHit(e)){ const it = PTL.items.find(x => x.id === +e.target.closest('.mg-item').dataset.id), on = PT_INFO[PTL.tool].uses(it) && PTL.tool !== 'idcard'; fvOpen(fvPages(it), on ? ptEntries(false).filter(x => x.it === it) : null, 'raw', 0); return; }
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const id = +b.closest('.mg-item').dataset.id, i = PTL.items.findIndex(x => x.id === id), it = PTL.items[i], act = b.dataset.act;
   if (act === 'del') PTL.items.splice(i, 1);
@@ -6682,6 +6905,13 @@ $('#setBackdrop').addEventListener('click', () => setDrawer(false));
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('set-open')) setDrawer(false); });
 matchMedia('(min-width:1181px)').addEventListener('change', e => { if (e.matches) setDrawer(false); });
 
+/* Thu gọn / mở phần Cách dùng (nhớ cho lần mở sau) */
+{
+  const b = $('#sgToggle'), set = open => { b.setAttribute('aria-expanded', open); $('#sgBody').hidden = !open; };
+  set(localStorage.getItem('guide-closed') !== '1');
+  b.addEventListener('click', () => { const open = b.getAttribute('aria-expanded') !== 'true'; set(open); try { localStorage.setItem('guide-closed', open ? '0' : '1'); } catch (e) {} });
+}
+
 /* Giao diện: màu chủ đạo, sáng / tối, cỡ chữ, cỡ nút (nhớ cho lần mở sau) */
 const UI_DEF = { v: 27, accent: '#1d3fa8', theme: 'light', fz: 100, bsz: 1 };
 const ACCENTS = [['#1d3fa8', 'Xanh mực'], ['#155e46', 'Xanh máy scan'], ['#1f5bd6', 'Xanh dương'], ['#0f766e', 'Xanh ngọc'], ['#15803d', 'Xanh lá'], ['#6d28d9', 'Tím'], ['#9f1239', 'Đỏ đô'], ['#c2410c', 'Cam'], ['#374151', 'Xám than']];
@@ -6742,7 +6972,7 @@ function themePop(){
   if (pop){ pop.remove(); return; }
   pop = document.createElement('div'); pop.id = 'themePop';
   pop.innerHTML = `
-    <h4>Giao diện <button class="icon-btn" id="tpClose" title="Đóng" style="width:26px;height:26px">✕</button></h4>
+    <h4>Tùy biến giao diện <button class="icon-btn" id="tpClose" title="Đóng" style="width:26px;height:26px">✕</button></h4>
     <div class="tp-lb">Màu chủ đạo</div>
     <div class="tp-sw">${ACCENTS.map(([c, n]) => `<button data-c="${c}" title="${n}" aria-label="${n}" style="background:${c}"></button>`).join('')}
       <label title="Chọn màu khác"><input type="color" id="tpColor" value="${UI.accent}"></label></div>
@@ -7092,7 +7322,7 @@ async function prSavePdf(){
 }
 async function prAdd(list){
   const files = [...list].filter(f => isPdf(f) || isImgFile(f));
-  if (!files.length){ toast('In nhận file PDF hoặc ảnh. Word, Excel, PowerPoint: dùng công cụ Gộp để chuyển sang PDF trước.', 'err'); return; }
+  if (!files.length){ toast('In nhận file PDF hoặc ảnh. Word, Excel, PowerPoint: dùng công cụ Hợp nhất PDF để chuyển sang PDF trước.', 'err'); return; }
   showBusy(`Đang đọc ${files.length} file…`);
   for (const [i, f] of files.entries()){
     setBusy(i / files.length, f.name || '');
@@ -7159,6 +7389,7 @@ const KEYS = [
   ['Delete', 'Xóa trang đang chọn'],
   ['← → ↑ ↓', 'Chuyển sang trang trước / sau'],
   ['R  /  Shift + R', 'Xoay trang sang phải / trái 90°'],
+  ['+  /  -', 'Phóng to, thu nhỏ trong cửa sổ xem file (hoặc Ctrl + lăn chuột)'],
   ['Esc', 'Đóng hộp đang mở'],
   ['F1  /  Ctrl + /', 'Xem bảng phím tắt này']
 ];
