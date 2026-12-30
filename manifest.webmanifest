@@ -1,6 +1,6 @@
 {
-  "name": "Ảnh → PDF Scan",
-  "short_name": "PDF Scan",
+  "name": "PDF ETN",
+  "short_name": "PDF ETN",
   "description": "Chuyển nhiều ảnh chụp thành 1 file PDF như máy scan. Xử lý hoàn toàn trên máy, không tải ảnh lên mạng.",
   "lang": "vi",
   "id": "./",

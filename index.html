@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ảnh → PDF Scan</title>
+<title>PDF ETN</title>
 <meta name="description" content="Chuyển nhiều ảnh chụp thành 1 file PDF như máy scan. Xử lý hoàn toàn trên máy.">
 <meta name="theme-color" content="#f8f5ec">
 <script>/* áp giao diện đã lưu ngay khi mở, tránh nháy màu */
@@ -64,7 +64,7 @@ body{display:flex;flex-direction:column;height:100vh}
    để các nút của ứng dụng (Xuất PDF…) không bao giờ nằm dưới nút đóng cửa sổ */
 @media (display-mode: window-controls-overlay){
   body{padding-top:env(titlebar-area-height,34px);box-sizing:border-box}
-  body::before{content:'Ảnh → PDF Scan';position:fixed;top:0;left:0;right:0;height:env(titlebar-area-height,34px);z-index:10000;
+  body::before{content:'PDF ETN';position:fixed;top:0;left:0;right:0;height:env(titlebar-area-height,34px);z-index:10000;
     display:flex;align-items:center;padding-left:14px;background:var(--pri);color:#fff;font-size:calc(13px*var(--fz));font-weight:600;
     -webkit-app-region:drag;app-region:drag;box-sizing:border-box}
 }
@@ -922,7 +922,7 @@ input[type=range]::-moz-range-progress{height:6px;background:var(--ink)}
 <header class="topbar">
   <div class="brand">
     <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="7" y="8" width="55" height="55" rx="11" fill="#16181d"/><rect x="3.5" y="3.5" width="54" height="54" rx="10" fill="#ecb200" stroke="#16181d" stroke-width="4"/><path d="M19 13h15l9 9v24a2 2 0 0 1-2 2H19a2 2 0 0 1-2-2V15a2 2 0 0 1 2-2z" fill="#fffdf6" stroke="#16181d" stroke-width="4" stroke-linejoin="round"/><path d="M30 41V28M24.500 33.500 30 28l5.500 5.500" fill="none" stroke="#1d3fa8" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-    <div><h1>Ảnh → PDF Scan</h1><small>Quét, gộp và chỉnh PDF ngay trên máy</small></div>
+    <div><h1>PDF ETN</h1><small>Quét, gộp và chỉnh PDF ngay trên máy</small></div>
   </div>
   <div class="privacy" title="Ảnh và tài liệu chỉ được xử lý trên máy này, không gửi lên mạng">🔒 Xử lý trên máy, không tải lên mạng</div>
   <div class="top-actions">
@@ -2931,7 +2931,7 @@ async function makeScanPdf(name){
       }
     }
     setBusy(1, 'Đang ghi file…'); await sleep(0);
-    doc.setProperties({ title: name, creator: 'Ảnh → PDF Scan (offline)' });
+    doc.setProperties({ title: name, creator: 'PDF ETN (offline)' });
     return doc.output('blob');
   }
 }
@@ -3311,7 +3311,7 @@ async function buildDocx(blocks, title){
   }
   zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>');
   zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');
-  zip.file('docProps/core.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${xesc(title)}</dc:title><dc:creator>Ảnh → PDF Scan</dc:creator></cp:coreProperties>`);
+  zip.file('docProps/core.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${xesc(title)}</dc:title><dc:creator>PDF ETN</dc:creator></cp:coreProperties>`);
   zip.file('word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels}</Relationships>`);
   zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`);
   return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', compression: 'DEFLATE' });
@@ -4063,7 +4063,7 @@ async function mergeGo(){
       }
     }
     setBusy(1, 'Đang ghi file…'); await sleep(0);
-    out.setTitle(name); out.setCreator('Ảnh → PDF Scan (offline)'); out.setProducer('Ảnh → PDF Scan');
+    out.setTitle(name); out.setCreator('PDF ETN (offline)'); out.setProducer('PDF ETN');
     const blob = new Blob([await out.save({ useObjectStreams: true })], { type: 'application/pdf' });
     saveBlob(blob, name + '.pdf'); hideBusy();
     if (!(await lastSave)) return;
@@ -4321,7 +4321,7 @@ async function ptIdcardPdf(items, o, max = 2400, title = 'CCCD 2 mặt'){
     }
   }
   setBusy(1, 'Đang ghi file…'); await sleep(0);
-  out.setTitle(title); out.setCreator('Ảnh → PDF Scan (offline)');
+  out.setTitle(title); out.setCreator('PDF ETN (offline)');
   return { data: await ptBytes(out), out };
 }
 function ptGroups(it, n){
@@ -4377,7 +4377,7 @@ const PT_RUN = {
             out.addPage([r.w, r.h]).drawImage(img, { x: 0, y: 0, width: r.w, height: r.h });
           }
         } finally { pj.destroy(); }
-        out.setTitle(ptBase(it.name)); out.setProducer('Ảnh → PDF Scan'); data = await ptBytes(out);
+        out.setTitle(ptBase(it.name)); out.setProducer('PDF ETN'); data = await ptBytes(out);
       }
       const kept = !data || data.length >= orig.length; if (kept) data = orig;
       before += orig.length; after += data.length; rows.push([it.name, orig.length, data.length, kept]); EST.map.set(estKey(it), { size: data.length, kept, exact: true });
@@ -6359,7 +6359,7 @@ async function edSave(){
     // Xoay trang theo các nút ↺ ↻ (chỉ đổi chiều hiển thị, không làm giảm chất lượng)
     for (const P of rotated) pages[P.n - 1].setRotation(window.PDFLib.degrees(P.rot));
     doc.setModificationDate(new Date());
-    if (changes.some(r => r.scan || r.P.scan)) doc.setKeywords(['Nội dung trang scan đã được chỉnh sửa bằng Ảnh → PDF Scan']);
+    if (changes.some(r => r.scan || r.P.scan)) doc.setKeywords(['Nội dung trang scan đã được chỉnh sửa bằng PDF ETN']);
     setBusy(0.9, 'Đang ghi file…');
     let out = await doc.save({ useObjectStreams: true });
     // 3) Tự kiểm tra: chữ không sửa phải còn nguyên; trang nào lỗi thì trả lại nội dung cũ (chỉ dùng lớp phủ)
@@ -6768,7 +6768,7 @@ $('#btnInstall').addEventListener('click', async () => {
   installEvt.prompt();
   const { outcome } = await installEvt.userChoice;
   installEvt = null; $('#btnInstall').classList.add('hidden');
-  if (outcome === 'accepted') toast('Đã cài! Mở "PDF Scan" từ Start menu hoặc Desktop.', 'ok');
+  if (outcome === 'accepted') toast('Đã cài! Mở "PDF ETN" từ Start menu hoặc Desktop.', 'ok');
 });
 window.addEventListener('appinstalled', () => { $('#btnInstall').classList.add('hidden'); });
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
@@ -6793,7 +6793,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
     document.body.appendChild(bar);
   });
 }
-// Mở ảnh bằng "Open with → PDF Scan" khi đã cài
+// Mở ảnh bằng "Open with → PDF ETN" khi đã cài
 if ('launchQueue' in window){
   window.launchQueue.setConsumer(async params => {
     if (!params.files || !params.files.length) return;
